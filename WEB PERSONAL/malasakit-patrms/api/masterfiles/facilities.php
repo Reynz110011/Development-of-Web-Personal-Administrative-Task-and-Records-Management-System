@@ -1,0 +1,1 @@
+<?php $_GET['entity']='facilities'; require __DIR__.'/generic_masterfile.php';

@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Cache-Control" content="no-store">
+  <title>M&E Findings · Malasakit PATRMS</title>
+  <link rel="stylesheet" href="../../../assets/css/style.css">
+</head>
+<body class="is-loading" data-protected>
+  <main class="content module-content" id="staffPage" hidden>
+    <section class="module-head">
+      <div>
+        <p class="module-kicker">Monitoring and evaluation</p>
+        <h1>M&amp;E Findings</h1>
+        <p>Record findings and monitor assigned corrective actions.</p>
+      </div>
+      <button class="btn btn-primary" type="button" id="addFindingBtn">Add finding</button>
+    </section>
+
+    <section class="module-stats" aria-label="Finding overview">
+      <article><span class="module-stat-icon"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m16 16 5 5M8 11h6M11 8v6"/></svg></span><div><small>All findings</small><strong id="allFindingCount">—</strong></div></article>
+      <article><span class="module-stat-icon blue"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><div><small>Outstanding</small><strong id="outstandingFindingCount">—</strong></div></article>
+      <article><span class="module-stat-icon amber"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg></span><div><small>Resolved</small><strong id="resolvedFindingCount">—</strong></div></article>
+    </section>
+
+    <section class="module-panel">
+      <div class="module-toolbar">
+        <label class="module-search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="m16 16 5 5"/></svg>
+          <input type="search" id="findingSearch" placeholder="Search finding, facility or responsible person" aria-label="Search findings">
+        </label>
+        <select id="findingStatusFilter" aria-label="Filter finding status">
+          <option value="all">All statuses</option>
+          <option>Open</option>
+          <option>In Progress</option>
+          <option>Resolved</option>
+          <option>Overdue</option>
+          <option>Closed</option>
+        </select>
+      </div>
+      <div class="module-table-wrap">
+        <table class="module-table">
+          <thead><tr><th>Finding</th><th>Facility</th><th>Priority</th><th>Status</th><th>Due date</th><th><span class="sr-only">Actions</span></th></tr></thead>
+          <tbody id="findingRows"><tr><td colspan="6"><div class="module-empty"><strong>Loading findings…</strong></div></td></tr></tbody>
+        </table>
+      </div>
+      <div class="pager"><span id="findingPageInfo"></span><div class="btns"><button class="btn btn-sm" id="findingPrev" type="button">Previous</button><button class="btn btn-sm" id="findingNext" type="button">Next</button></div></div>
+    </section>
+  </main>
+
+  <dialog id="findingDialog" aria-labelledby="findingDialogTitle">
+    <form id="findingForm" novalidate>
+      <div class="dialog-head"><h2 id="findingDialogTitle">Add M&amp;E finding</h2></div>
+      <div class="dialog-body">
+        <div id="findingFormError" class="alert alert-error wide" hidden></div>
+        <div class="field wide" data-field="findingTitle"><label for="findingTitle">Finding title <span class="req">*</span></label><input type="text" id="findingTitle" maxlength="255"><small class="field-error"></small></div>
+        <div class="field" data-field="facilityName"><label for="facilityName">Facility / office</label><input type="text" id="facilityName" maxlength="255"><small class="field-error"></small></div>
+        <div class="field" data-field="findingType"><label for="findingType">Finding type <span class="req">*</span></label><select id="findingType"><option value="">— select type —</option><option>Compliance</option><option>Documentation</option><option>Monitoring</option><option>Program Implementation</option><option>Reporting</option><option>Other</option></select><small class="field-error"></small></div>
+        <div class="field wide" data-field="findingDescription"><label for="findingDescription">Description <span class="req">*</span></label><textarea id="findingDescription" rows="4" maxlength="2000"></textarea><small class="field-error"></small></div>
+        <div class="field wide" data-field="correctiveAction"><label for="correctiveAction">Corrective action</label><textarea id="correctiveAction" rows="3" maxlength="2000"></textarea><small class="field-error"></small></div>
+        <div class="field" data-field="responsiblePerson"><label for="responsiblePerson">Responsible person</label><input type="text" id="responsiblePerson" maxlength="150"><small class="field-error"></small></div>
+        <div class="field" data-field="findingPriority"><label for="findingPriority">Priority</label><select id="findingPriority"><option>Low</option><option selected>Medium</option><option>High</option><option>Critical</option></select><small class="field-error"></small></div>
+        <div class="field" data-field="findingStatus"><label for="findingStatus">Status</label><select id="findingStatus"><option>Open</option><option>In Progress</option><option>Resolved</option><option>Overdue</option><option>Closed</option></select><small class="field-error"></small></div>
+        <div class="field" data-field="dateIdentified"><label for="dateIdentified">Date identified <span class="req">*</span></label><input type="date" id="dateIdentified"><small class="field-error"></small></div>
+        <div class="field" data-field="dueDate"><label for="dueDate">Due date</label><input type="date" id="dueDate"><small class="field-error"></small></div>
+        <div class="field" data-field="dateResolved"><label for="dateResolved">Date resolved</label><input type="date" id="dateResolved"><small class="field-error"></small></div>
+      </div>
+      <div class="dialog-foot"><button class="btn" type="button" id="cancelFindingBtn">Cancel</button><button class="btn btn-primary" type="submit" id="saveFindingBtn">Save finding</button></div>
+    </form>
+  </dialog>
+
+  <main class="content" id="deniedPage" hidden><div class="alert alert-error">You do not have permission to view M&amp;E Findings.</div></main>
+
+  <script src="../../../assets/js/api.js"></script>
+  <script src="../../../assets/js/auth.js"></script>
+  <script src="../../../assets/js/layout.js?v=20261220-role"></script>
+  <script>
+    const findingState = { page: 1, editing: null, cache: [], canEdit: false };
+    const $ = (id) => document.getElementById(id);
+    const escapeText = (value) => { const span = document.createElement('span'); span.textContent = value || ''; return span.innerHTML; };
+
+    function setErrors(errors) {
+      document.querySelectorAll('#findingDialog [data-field]').forEach((field) => {
+        const name = field.dataset.field;
+        const message = errors[name] || '';
+        field.classList.toggle('has-error', !!message);
+        const error = field.querySelector('.field-error');
+        if (error) error.textContent = message;
+      });
+    }
+
+    async function loadFindings() {
+      const params = new URLSearchParams({
+        q: $('findingSearch').value.trim(),
+        status: $('findingStatusFilter').value,
+        page: findingState.page,
+      });
+      try {
+        const data = await Api.get('modules/me_findings.php?' + params);
+        findingState.cache = data.findings;
+        $('allFindingCount').textContent = data.summary.all;
+        $('outstandingFindingCount').textContent = data.summary.outstanding;
+        $('resolvedFindingCount').textContent = data.summary.resolved;
+        const pages = Math.max(1, Math.ceil(data.total / data.per_page));
+        $('findingPageInfo').textContent = `Page ${data.page} of ${pages}`;
+        $('findingPrev').disabled = data.page <= 1;
+        $('findingNext').disabled = data.page >= pages;
+        const tbody = $('findingRows');
+        if (!data.findings.length) {
+          tbody.innerHTML = '<tr><td colspan="6"><div class="module-empty"><strong>No findings found</strong><p>Add or adjust your search to find an M&amp;E finding.</p></div></td></tr>';
+          return;
+        }
+        tbody.innerHTML = data.findings.map((f) => `<tr>
+          <td><strong>${escapeText(f.finding_title)}</strong><span class="sub">${escapeText(f.finding_type)}</span></td>
+          <td>${escapeText(f.facility_name || '—')}</td>
+          <td><span class="badge">${escapeText(f.priority)}</span></td>
+          <td><span class="badge ${f.finding_status === 'Resolved' || f.finding_status === 'Closed' ? 'badge-on' : ''}">${escapeText(f.finding_status)}</span></td>
+          <td>${escapeText(f.due_date || '—')}</td>
+          <td class="actions">${findingState.canEdit ? `<button class="btn btn-sm" type="button" data-edit="${f.id}">Edit</button>` : '—'}</td>
+        </tr>`).join('');
+        tbody.querySelectorAll('[data-edit]').forEach((button) => button.addEventListener('click', () => openFindingDialog(Number(button.dataset.edit))));
+      } catch (err) {
+        $('findingRows').innerHTML = `<tr><td colspan="6"><div class="module-empty"><strong>Unable to load findings</strong><p>${escapeText(err.message)}</p></div></td></tr>`;
+      }
+    }
+
+    function openFindingDialog(id = null) {
+      findingState.editing = id;
+      $('findingForm').reset();
+      setErrors({});
+      $('findingDialogTitle').textContent = id ? 'Edit M&E finding' : 'Add M&E finding';
+      $('findingPriority').value = 'Medium';
+      $('findingStatus').value = 'Open';
+      const today = new Date().toISOString().slice(0, 10);
+      $('dateIdentified').value = today;
+      $('dateIdentified').max = today;
+      $('dateResolved').max = today;
+
+      if (id) {
+        const finding = findingState.cache.find((item) => item.id === id);
+        if (!finding) return;
+        $('findingTitle').value = finding.finding_title;
+        $('facilityName').value = finding.facility_name || '';
+        $('findingType').value = finding.finding_type;
+        $('findingDescription').value = finding.description;
+        $('correctiveAction').value = finding.corrective_action || '';
+        $('responsiblePerson').value = finding.responsible_person || '';
+        $('findingPriority').value = finding.priority;
+        $('findingStatus').value = finding.finding_status;
+        $('dateIdentified').value = finding.date_identified;
+        $('dueDate').value = finding.due_date || '';
+        $('dateResolved').value = finding.date_resolved || '';
+      }
+      $('findingDialog').showModal();
+    }
+
+    Auth.requireLogin().then((user) => {
+      const normalizedRole = String(user.role || '').trim().toLowerCase();
+      const canRead = normalizedRole === 'administrative staff' ||
+        normalizedRole === 'cluster/unit head';
+      if (!canRead) {
+        $('deniedPage').hidden = false;
+        document.body.classList.remove('is-loading');
+        return;
+      }
+      $('staffPage').hidden = false;
+      Layout.render(user, 'findings', $('staffPage'));
+      document.body.classList.remove('is-loading');
+      const canEdit = normalizedRole === 'administrative staff';
+      findingState.canEdit = canEdit;
+      $('addFindingBtn').hidden = !canEdit;
+      if (canEdit) $('addFindingBtn').addEventListener('click', () => openFindingDialog());
+      $('cancelFindingBtn').addEventListener('click', () => $('findingDialog').close());
+      $('findingSearch').addEventListener('input', () => { findingState.page = 1; loadFindings(); });
+      $('findingStatusFilter').addEventListener('change', () => { findingState.page = 1; loadFindings(); });
+      $('findingPrev').addEventListener('click', () => { findingState.page--; loadFindings(); });
+      $('findingNext').addEventListener('click', () => { findingState.page++; loadFindings(); });
+
+      $('findingStatus').addEventListener('change', () => {
+        const status = $('findingStatus').value;
+        if ((status === 'Resolved' || status === 'Closed') && !$('dateResolved').value) {
+          $('dateResolved').value = new Date().toISOString().slice(0, 10);
+        }
+      });
+
+      $('findingForm').addEventListener('submit', async (event) => {
+        event.preventDefault();
+        setErrors({});
+        $('saveFindingBtn').disabled = true;
+        try {
+          await Api.post('modules/me_findings.php', {
+            action: 'save',
+            id: findingState.editing || 0,
+            finding_title: $('findingTitle').value,
+            facility_name: $('facilityName').value,
+            finding_type: $('findingType').value,
+            description: $('findingDescription').value,
+            corrective_action: $('correctiveAction').value,
+            responsible_person: $('responsiblePerson').value,
+            finding_status: $('findingStatus').value,
+            priority: $('findingPriority').value,
+            date_identified: $('dateIdentified').value,
+            due_date: $('dueDate').value,
+            date_resolved: $('dateResolved').value,
+          });
+          $('findingDialog').close();
+          await loadFindings();
+        } catch (err) {
+          const errors = (err.data && err.data.errors) || {};
+          setErrors(errors);
+          if (!Object.keys(errors).length) {
+            $('findingFormError').textContent = err.message;
+            $('findingFormError').hidden = false;
+          }
+        } finally {
+          $('saveFindingBtn').disabled = false;
+        }
+      });
+
+      loadFindings();
+    }).catch(() => document.body.classList.remove('is-loading'));
+  </script>
+</body>
+</html>

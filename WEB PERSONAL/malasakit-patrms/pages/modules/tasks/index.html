@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Administrative Tasks · Malasakit PATRMS</title>
+  <link rel="stylesheet" href="../../../assets/css/style.css">
+</head>
+<body class="is-loading" data-protected>
+  <main class="content module-content" id="staffPage" hidden>
+    <section class="module-head">
+      <div><p class="module-kicker">Daily operations</p><h1>Administrative Tasks</h1><p>Create, assign, and monitor unit task progress.</p></div>
+      <button class="btn btn-primary" type="button" id="addTaskBtn">Add task</button>
+    </section>
+
+    <section class="module-stats" aria-label="Task overview">
+      <article><span class="module-stat-icon"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 12 3 3 7-7"/></svg></span><div><small>Open tasks</small><strong id="openTaskCount">—</strong></div></article>
+      <article><span class="module-stat-icon blue"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><div><small>Overdue</small><strong id="overdueTaskCount">—</strong></div></article>
+      <article><span class="module-stat-icon amber"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg></span><div><small>Completed</small><strong id="completedTaskCount">—</strong></div></article>
+    </section>
+
+    <section class="module-panel">
+      <div class="module-toolbar">
+        <label class="module-search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="m16 16 5 5"/></svg>
+          <input type="search" id="taskSearch" placeholder="Search title, description or assignee" aria-label="Search tasks">
+        </label>
+        <select id="taskStatusFilter" aria-label="Filter task status">
+          <option value="all">All statuses</option><option>Pending</option><option>In Progress</option><option>Completed</option><option>Overdue</option><option>Cancelled</option>
+        </select>
+      </div>
+      <div class="module-table-wrap">
+        <table class="module-table">
+          <thead><tr><th>Task</th><th>Assignee</th><th>Priority</th><th>Due date</th><th>Status</th><th><span class="sr-only">Actions</span></th></tr></thead>
+          <tbody id="taskRows"><tr><td colspan="6"><div class="module-empty"><strong>Loading tasks…</strong></div></td></tr></tbody>
+        </table>
+      </div>
+      <div class="pager"><span id="taskPageInfo"></span><div class="btns"><button class="btn btn-sm" id="taskPrev" type="button">Previous</button><button class="btn btn-sm" id="taskNext" type="button">Next</button></div></div>
+    </section>
+  </main>
+
+  <dialog id="taskDialog" aria-labelledby="taskDialogTitle">
+    <form id="taskForm" novalidate>
+      <div class="dialog-head"><h2 id="taskDialogTitle">Add administrative task</h2></div>
+      <div class="dialog-body">
+        <div id="taskFormError" class="alert alert-error wide" hidden></div>
+        <div class="field wide" data-field="taskTitle"><label for="taskTitle">Task title <span class="req">*</span></label><input type="text" id="taskTitle" maxlength="255"><small class="field-error"></small></div>
+        <div class="field wide" data-field="taskDescription"><label for="taskDescription">Description</label><textarea id="taskDescription" rows="4" maxlength="2000"></textarea><small class="field-error"></small></div>
+        <div class="field" data-field="assignedTo"><label for="assignedTo">Assigned to</label><select id="assignedTo"></select><small class="field-error"></small></div>
+        <div class="field" data-field="taskPriority"><label for="taskPriority">Priority</label><select id="taskPriority"><option>Low</option><option selected>Medium</option><option>High</option><option>Critical</option></select><small class="field-error"></small></div>
+        <div class="field" data-field="taskStatus"><label for="taskStatus">Status</label><select id="taskStatus"><option>Pending</option><option>In Progress</option><option>Completed</option><option>Overdue</option><option>Cancelled</option></select><small class="field-error"></small></div>
+        <div class="field" data-field="taskDueDate"><label for="taskDueDate">Due date</label><input type="date" id="taskDueDate"><small class="field-error"></small></div>
+        <div class="field wide" data-field="taskCompletedDate"><label for="taskCompletedDate">Date completed</label><input type="date" id="taskCompletedDate"><small class="field-error"></small></div>
+      </div>
+      <div class="dialog-foot"><button class="btn" type="button" id="cancelTaskBtn">Cancel</button><button class="btn btn-primary" type="submit" id="saveTaskBtn">Save task</button></div>
+    </form>
+  </dialog>
+
+  <main class="content" id="deniedPage" hidden><div class="alert alert-error">This module is available only to Administrative Staff.</div></main>
+
+  <script src="../../../assets/js/api.js"></script>
+  <script src="../../../assets/js/auth.js"></script>
+  <script src="../../../assets/js/layout.js?v=20261220-role"></script>
+  <script>
+    const taskState = { page: 1, editing: null, cache: [], staff: [] };
+    const $ = (id) => document.getElementById(id);
+    const escapeText = (value) => { const span = document.createElement('span'); span.textContent = value || ''; return span.innerHTML; };
+
+    function setErrors(errors) {
+      document.querySelectorAll('#taskDialog [data-field]').forEach((field) => {
+        const message = errors[field.dataset.field] || '';
+        field.classList.toggle('has-error', !!message);
+        const error = field.querySelector('.field-error');
+        if (error) error.textContent = message;
+      });
+    }
+
+    async function loadTasks() {
+      const params = new URLSearchParams({ q: $('taskSearch').value.trim(), status: $('taskStatusFilter').value, page: taskState.page });
+      try {
+        const data = await Api.get('modules/tasks.php?' + params);
+        taskState.cache = data.tasks;
+        taskState.staff = data.staff;
+        $('openTaskCount').textContent = data.summary.open;
+        $('overdueTaskCount').textContent = data.summary.overdue;
+        $('completedTaskCount').textContent = data.summary.completed;
+        const pages = Math.max(1, Math.ceil(data.total / data.per_page));
+        $('taskPageInfo').textContent = `Page ${data.page} of ${pages}`;
+        $('taskPrev').disabled = data.page <= 1;
+        $('taskNext').disabled = data.page >= pages;
+        const select = $('assignedTo');
+        select.innerHTML = '<option value="">— unassigned —</option>' + data.staff.map((s) => `<option value="${s.id}">${escapeText(s.name)}</option>`).join('');
+        const tbody = $('taskRows');
+        if (!data.tasks.length) {
+          tbody.innerHTML = '<tr><td colspan="6"><div class="module-empty"><strong>No tasks found</strong><p>Add or adjust your search to find an administrative task.</p></div></td></tr>';
+          return;
+        }
+        tbody.innerHTML = data.tasks.map((t) => `<tr>
+          <td><strong>${escapeText(t.task_title)}</strong><span class="sub">${escapeText(t.description || 'No description')}</span></td>
+          <td>${escapeText(t.assignee_name || 'Unassigned')}</td>
+          <td><span class="badge">${escapeText(t.priority)}</span></td>
+          <td>${escapeText(t.due_date || '—')}</td>
+          <td><span class="badge ${t.task_status === 'Completed' ? 'badge-on' : ''}">${escapeText(t.task_status)}</span></td>
+          <td class="actions"><button class="btn btn-sm" type="button" data-edit="${t.id}">Edit</button></td>
+        </tr>`).join('');
+        tbody.querySelectorAll('[data-edit]').forEach((button) => button.addEventListener('click', () => openTaskDialog(Number(button.dataset.edit))));
+      } catch (err) {
+        $('taskRows').innerHTML = `<tr><td colspan="6"><div class="module-empty"><strong>Unable to load tasks</strong><p>${escapeText(err.message)}</p></div></td></tr>`;
+      }
+    }
+
+    function openTaskDialog(id = null) {
+      taskState.editing = id;
+      $('taskForm').reset();
+      setErrors({});
+      $('taskDialogTitle').textContent = id ? 'Edit administrative task' : 'Add administrative task';
+      $('taskPriority').value = 'Medium';
+      $('taskStatus').value = 'Pending';
+      const today = new Date().toISOString().slice(0, 10);
+      $('taskCompletedDate').max = today;
+      if (id) {
+        const task = taskState.cache.find((item) => item.id === id);
+        if (!task) return;
+        $('taskTitle').value = task.task_title;
+        $('taskDescription').value = task.description || '';
+        $('assignedTo').value = task.assigned_to || '';
+        $('taskPriority').value = task.priority;
+        $('taskStatus').value = task.task_status;
+        $('taskDueDate').value = task.due_date || '';
+        $('taskCompletedDate').value = task.date_completed || '';
+      }
+      $('taskDialog').showModal();
+    }
+
+    Auth.requireLogin().then((user) => {
+      if (user.role !== 'Administrative Staff') {
+        $('deniedPage').hidden = false;
+        document.body.classList.remove('is-loading');
+        return;
+      }
+      $('staffPage').hidden = false;
+      Layout.render(user, 'tasks', $('staffPage'));
+      document.body.classList.remove('is-loading');
+      $('addTaskBtn').addEventListener('click', () => openTaskDialog());
+      $('cancelTaskBtn').addEventListener('click', () => $('taskDialog').close());
+      $('taskSearch').addEventListener('input', () => { taskState.page = 1; loadTasks(); });
+      $('taskStatusFilter').addEventListener('change', () => { taskState.page = 1; loadTasks(); });
+      $('taskPrev').addEventListener('click', () => { taskState.page--; loadTasks(); });
+      $('taskNext').addEventListener('click', () => { taskState.page++; loadTasks(); });
+      $('taskStatus').addEventListener('change', () => {
+        if ($('taskStatus').value === 'Completed' && !$('taskCompletedDate').value) {
+          $('taskCompletedDate').value = new Date().toISOString().slice(0, 10);
+        }
+      });
+
+      $('taskForm').addEventListener('submit', async (event) => {
+        event.preventDefault();
+        setErrors({});
+        $('saveTaskBtn').disabled = true;
+        try {
+          await Api.post('modules/tasks.php', {
+            action: 'save',
+            id: taskState.editing || 0,
+            task_title: $('taskTitle').value,
+            description: $('taskDescription').value,
+            assigned_to: $('assignedTo').value,
+            priority: $('taskPriority').value,
+            task_status: $('taskStatus').value,
+            due_date: $('taskDueDate').value,
+            date_completed: $('taskCompletedDate').value,
+          });
+          $('taskDialog').close();
+          await loadTasks();
+        } catch (err) {
+          const errors = (err.data && err.data.errors) || {};
+          setErrors(errors);
+          if (!Object.keys(errors).length) {
+            $('taskFormError').textContent = err.message;
+            $('taskFormError').hidden = false;
+          }
+        } finally {
+          $('saveTaskBtn').disabled = false;
+        }
+      });
+      loadTasks();
+    }).catch(() => document.body.classList.remove('is-loading'));
+  </script>
+</body>
+</html>

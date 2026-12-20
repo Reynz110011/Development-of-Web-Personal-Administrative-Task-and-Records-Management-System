@@ -1,0 +1,1 @@
+<?php $_GET['entity']='archive-locations'; require __DIR__.'/generic_masterfile.php';

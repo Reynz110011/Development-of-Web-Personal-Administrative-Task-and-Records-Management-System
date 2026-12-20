@@ -1,0 +1,1 @@
+<?php $_GET['entity']='priorities'; require __DIR__.'/generic_masterfile.php';

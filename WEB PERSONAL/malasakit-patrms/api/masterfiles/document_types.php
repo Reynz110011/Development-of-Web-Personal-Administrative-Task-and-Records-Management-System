@@ -1,0 +1,1 @@
+<?php $_GET['entity']='document-types'; require __DIR__.'/generic_masterfile.php';

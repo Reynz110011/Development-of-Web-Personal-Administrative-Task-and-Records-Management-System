@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Document Review · Malasakit PATRMS</title><link rel="stylesheet" href="../../../assets/css/style.css"></head>
+<body class="is-loading" data-protected>
+  <main class="content module-content" id="staffPage" hidden>
+    <section class="module-head"><div><p class="module-kicker">Cluster / Unit Head</p><h1>Document Review</h1><p>Provide comments or initials and forward documents for approval.</p></div></section>
+    <section class="module-panel">
+      <div class="module-toolbar"><label class="module-search"><input type="search" id="reviewSearch" placeholder="Search document or reference" aria-label="Search records"></label></div>
+      <div class="module-table-wrap"><table class="module-table"><thead><tr><th>Document</th><th>Reference</th><th>Status</th><th>Approval</th><th></th></tr></thead><tbody id="reviewRows"></tbody></table></div>
+    </section>
+  </main>
+  <dialog id="reviewDialog"><form id="reviewForm"><div class="dialog-head"><h2>Review document</h2></div><div class="dialog-body">
+    <div class="field wide"><label for="reviewInitials">Initials <span class="req">*</span></label><input type="text" id="reviewInitials" maxlength="30"><small class="field-error" id="reviewInitialsError"></small></div>
+    <div class="field wide"><label for="reviewComments">Comments</label><textarea id="reviewComments" rows="4" maxlength="2000"></textarea><small class="field-error" id="reviewCommentsError"></small></div>
+  </div><div class="dialog-foot"><button class="btn" type="button" id="cancelReviewBtn">Cancel</button><button class="btn btn-primary" type="submit">Forward for approval</button></div></form></dialog>
+  <script src="../../../assets/js/api.js"></script><script src="../../../assets/js/auth.js"></script><script src="../../../assets/js/layout.js?v=20261220-role"></script>
+  <script>
+    let reviewId=null;
+    const $=(id)=>document.getElementById(id);
+    async function loadReview(){const q=$('reviewSearch').value.trim();const d=await Api.get('modules/records.php?q='+encodeURIComponent(q)+'&archive=active&page=1');const rows=d.records.filter(r=>r.document_status!=='Approved'&&r.document_status!=='Released');$('reviewRows').innerHTML=rows.length?rows.map(r=>`<tr><td><strong>${r.document_title}</strong></td><td>${r.reference_no}</td><td>${r.document_status}</td><td>${r.approval_status}</td><td><button class="btn btn-sm" type="button" data-review="${r.id}">Review</button></td></tr>`).join(''):'<tr><td colspan="5"><div class="module-empty"><strong>No documents awaiting review</strong></div></td></tr>';document.querySelectorAll('[data-review]').forEach(b=>b.onclick=()=>{reviewId=Number(b.dataset.review);$('reviewInitials').value='';$('reviewComments').value='';$('reviewDialog').showModal();});}
+    Auth.requireLogin().then(user=>{if(user.role!=='Cluster/Unit Head'){location.replace(Api.root+'pages/dashboard.html');return;}$('staffPage').hidden=false;Layout.render(user,'records',$('staffPage'));document.body.classList.remove('is-loading');$('reviewSearch').addEventListener('input',loadReview);$('cancelReviewBtn').onclick=()=>$('reviewDialog').close();$('reviewForm').onsubmit=async e=>{e.preventDefault();try{await Api.post('modules/records.php',{action:'review',id:reviewId,initials:$('reviewInitials').value,comments:$('reviewComments').value});$('reviewDialog').close();loadReview();}catch(err){const x=err.data&&err.data.errors||{};$('reviewInitialsError').textContent=x.initials||'';$('reviewCommentsError').textContent=x.comments||'';    if(!Object.keys(x).length)await Auth.showMessage('Unable to review document',err.message);}};loadReview();}).catch(()=>document.body.classList.remove('is-loading'));
+  </script>
+</body>
+</html>

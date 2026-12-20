@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dashboard · Malasakit PATRMS</title>
+  <link rel="stylesheet" href="../assets/css/style.css">
+</head>
+<body class="is-loading" data-protected>
+  <header class="topbar" id="fallbackTopbar">
+    <strong>Malasakit PATRMS</strong>
+    <div style="display:flex; gap:1rem; align-items:center;">
+      <div class="who"><span id="fallbackUserName"></span><small id="fallbackUserRole"></small></div>
+      <button class="btn" id="fallbackLogoutBtn" type="button">Sign out</button>
+    </div>
+  </header>
+
+  <main class="content" id="fallbackDashboard">
+    <h1>Dashboard</h1>
+    <p class="muted">You are signed in.</p>
+  </main>
+
+  <main class="content dashboard-content" id="administrativeDashboard" hidden>
+    <section class="welcome-row">
+      <div>
+        <p class="eyebrow">Administrative workspace</p>
+        <h1 id="welcomeTitle">Good day</h1>
+        <p class="muted">Overview of records, tasks, and pending work.</p>
+      </div>
+      <button class="btn btn-primary" type="button" id="quickActionBtn">New assistance request</button>
+    </section>
+
+    <section class="metric-grid" aria-label="Dashboard overview">
+      <article class="metric-card metric-card-link" data-module="assistance-requests" role="link" tabindex="0" aria-label="Open Assistance Requests">
+        <div class="metric-icon metric-icon-green"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v12H8l-4 3V5Z"/><path d="M8 9h8M8 13h5"/></svg></div>
+        <div><span>Assistance requests</span><strong id="staffAssistanceCount">—</strong><small>Pending review</small></div>
+      </article>
+      <article class="metric-card metric-card-link" data-module="records" role="link" tabindex="0" aria-label="Open Active Records">
+        <div class="metric-icon metric-icon-blue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6V3Z"/><path d="M15 3v5h5M9 12h7M9 16h7"/></svg></div>
+        <div><span>Active records</span><strong id="staffActiveRecordCount">—</strong><small>In the workflow</small></div>
+      </article>
+      <article class="metric-card metric-card-link" data-module="reminders" role="link" tabindex="0" aria-label="Open Due Reminders">
+        <div class="metric-icon metric-icon-amber"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4"/></svg></div>
+        <div><span>Due reminders</span><strong id="staffDueReminderCount">—</strong><small>Requires attention</small></div>
+      </article>
+      <article class="metric-card metric-card-link" data-module="tasks" role="link" tabindex="0" aria-label="Open Open Tasks">
+        <div class="metric-icon metric-icon-violet"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 12 3 3 7-7"/></svg></div>
+        <div><span>Open tasks</span><strong id="staffOpenTaskCount">—</strong><small>Assigned to you</small></div>
+      </article>
+    </section>
+
+    <section class="dashboard-grid">
+      <article class="panel dashboard-panel recent-panel">
+        <div class="panel-head">
+          <div><h2>Recent activity</h2><p class="muted">Latest updates across your workspace</p></div>
+          <button class="text-button" type="button">View all</button>
+        </div>
+        <div class="empty-state">
+          <div class="empty-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6V3Z"/><path d="M15 3v5h5M9 12h7M9 16h7"/></svg></div>
+          <strong>No recent activity</strong>
+          <p>Updates will appear here as you process records and requests.</p>
+        </div>
+      </article>
+      <article class="panel dashboard-panel">
+        <div class="panel-head"><div><h2>Priority reminders</h2><p class="muted">Upcoming deadlines</p></div></div>
+        <div class="empty-state compact"><strong>No reminders due</strong><p>You are all caught up.</p></div>
+      </article>
+    </section>
+  </main>
+
+  <main class="content dashboard-content" id="administratorDashboard" hidden>
+    <section class="admin-welcome">
+      <div>
+        <p class="admin-kicker">System Administration</p>
+        <h1 id="adminWelcomeTitle">Welcome back</h1>
+        <p>Control access, personnel accounts, roles, and system security.</p>
+      </div>
+    </section>
+
+    <section class="admin-stats" aria-label="System overview">
+      <article>
+        <span class="admin-stat-icon"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-7 7-7s7 3 7 7M16 7h6M19 4v6"/></svg></span>
+        <div><small>User Accounts</small><strong id="adminAccountCount">—</strong><p>Registered personnel</p></div>
+      </article>
+      <article>
+        <span class="admin-stat-icon blue"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M5 21c0-4 3-7 7-7s7 3 7 7"/></svg></span>
+        <div><small>Role Model</small><strong>5</strong><p>Authorized system roles</p></div>
+      </article>
+      <article>
+        <span class="admin-stat-icon amber"><svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span>
+        <div><small>Access Control</small><strong>Role-based</strong><p>Backend permissions enforced</p></div>
+      </article>
+    </section>
+
+    <section class="admin-overview-grid">
+      <article class="admin-panel admin-account-panel">
+        <div class="admin-panel-header">
+          <div><p>Account administration</p><h2>User Accounts</h2></div>
+          <a href="masterfiles/users.html">Open management <span>→</span></a>
+        </div>
+        <div class="admin-account-body">
+          <div class="account-stack" aria-hidden="true"><span>SA</span><span>AS</span><span>CU</span><span>+</span></div>
+          <div>
+            <strong>Authorize the right people</strong>
+            <p>Create accounts, assign roles and offices, reset passwords, and activate or deactivate access.</p>
+          </div>
+        </div>
+      </article>
+
+      <article class="admin-panel role-panel">
+        <div class="admin-panel-header">
+          <div><p>Authorization matrix</p><h2>System Roles</h2></div>
+          <span class="role-count">5 roles</span>
+        </div>
+        <div class="role-list">
+          <div><span class="role-dot admin"></span><strong>System Administrator</strong><small>User and access management</small></div>
+          <div><span class="role-dot staff"></span><strong>Administrative Staff</strong><small>Records and daily operations</small></div>
+          <div><span class="role-dot head"></span><strong>Cluster/Unit Head</strong><small>Review and monitoring</small></div>
+          <div><span class="role-dot authority"></span><strong>Approving Authority</strong><small>Document approval</small></div>
+          <div><span class="role-dot records"></span><strong>Records Personnel</strong><small>Recording and release</small></div>
+        </div>
+      </article>
+    </section>
+
+    <section class="admin-security-strip">
+      <span class="security-symbol"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg></span>
+      <div><small>Security status</small><strong>Role-based access is active</strong></div>
+      <p>Administrative functions are limited to authorized System Administrators.</p>
+    </section>
+  </main>
+
+  <main class="content dashboard-content role-dashboard" id="headDashboard" hidden>
+    <section class="welcome-row"><div><p class="eyebrow">Cluster / Unit Head</p><h1 id="headWelcomeTitle">Welcome back</h1><p class="muted">Review document progress, M&amp;E findings, and corrective actions.</p></div></section>
+    <section class="metric-grid">
+      <article class="metric-card metric-card-link" data-module="document-review" role="link" tabindex="0"><div class="metric-icon metric-icon-blue"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6V3Z"/><path d="M15 3v5h5M9 12h7M9 16h7"/></svg></div><div><span>Documents</span><strong>Review</strong><small>Comments and initial</small></div></article>
+      <article class="metric-card metric-card-link" data-module="../me-findings" role="link" tabindex="0"><div class="metric-icon metric-icon-amber"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m16 16 5 5M8 11h6M11 8v6"/></svg></div><div><span>M&amp;E</span><strong>Monitor</strong><small>Findings and actions</small></div></article>
+      <article class="metric-card metric-card-link" data-module="../reports" role="link" tabindex="0"><div class="metric-icon metric-icon-green"><svg viewBox="0 0 24 24"><path d="M4 20V10h4v10M10 20V4h4v16M16 20v-7h4v7M2 20h20"/></svg></div><div><span>Reports</span><strong>View</strong><small>Authorized summaries</small></div></article>
+    </section>
+  </main>
+
+  <main class="content dashboard-content role-dashboard" id="authorityDashboard" hidden>
+    <section class="welcome-row"><div><p class="eyebrow">Approving Authority</p><h1 id="authorityWelcomeTitle">Welcome back</h1><p class="muted">Review and approve documents within assigned authority.</p></div></section>
+    <section class="metric-grid">
+      <article class="metric-card metric-card-link" data-module="approvals" role="link" tabindex="0"><div class="metric-icon metric-icon-amber"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg></div><div><span>Approvals</span><strong>Pending</strong><small>Review documents</small></div></article>
+      <article class="metric-card metric-card-link" data-module="../reports" role="link" tabindex="0"><div class="metric-icon metric-icon-green"><svg viewBox="0 0 24 24"><path d="M4 20V10h4v10M10 20V4h4v16M16 20v-7h4v7M2 20h20"/></svg></div><div><span>Reports</span><strong>View</strong><small>Authorized summaries</small></div></article>
+    </section>
+  </main>
+
+  <main class="content dashboard-content role-dashboard" id="recordsDashboard" hidden>
+    <section class="welcome-row"><div><p class="eyebrow">Records Personnel</p><h1 id="recordsWelcomeTitle">Welcome back</h1><p class="muted">Manage official recording and release of approved documents.</p></div></section>
+    <section class="metric-grid">
+      <article class="metric-card metric-card-link" data-module="records-release" role="link" tabindex="0"><div class="metric-icon metric-icon-blue"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6V3Z"/><path d="M15 3v5h5M9 12h7M9 16h7"/></svg></div><div><span>Approved records</span><strong>Release</strong><small>Official recording</small></div></article>
+      <article class="metric-card metric-card-link" data-module="../reports" role="link" tabindex="0"><div class="metric-icon metric-icon-green"><svg viewBox="0 0 24 24"><path d="M4 20V10h4v10M10 20V4h4v16M16 20v-7h4v7M2 20h20"/></svg></div><div><span>Reports</span><strong>View</strong><small>Authorized summaries</small></div></article>
+    </section>
+  </main>
+
+  <script src="../assets/js/api.js"></script>
+  <script src="../assets/js/auth.js"></script>
+  <script src="../assets/js/layout.js?v=20261220-role"></script>
+  <script>
+    Auth.requireLogin().then((user) => {
+      if (user.role === 'Administrative Staff') {
+        document.getElementById('fallbackTopbar').hidden = true;
+        document.getElementById('fallbackDashboard').remove();
+        document.getElementById('administrativeDashboard').hidden = false;
+        Layout.render(user, 'dashboard', document.getElementById('administrativeDashboard'));
+        document.getElementById('welcomeTitle').textContent = `Welcome back, ${user.name.split(/\s+/)[0]}`;
+        document.getElementById('quickActionBtn').addEventListener('click', () => {
+          location.href = 'modules/assistance-requests/index.html?new=1';
+        });
+        Api.get('modules/assistance_requests.php?status=Pending&page=1').then((data) => {
+          document.getElementById('staffAssistanceCount').textContent = String(data.summary.pending);
+        }).catch(() => {
+          document.getElementById('staffAssistanceCount').textContent = '0';
+        });
+        Api.get('modules/records.php?archive=active&page=1').then((data) => {
+          document.getElementById('staffActiveRecordCount').textContent = String(data.summary.active);
+        }).catch(() => {
+          document.getElementById('staffActiveRecordCount').textContent = '0';
+        });
+        Api.get('modules/tasks.php?status=all&page=1').then((data) => {
+          document.getElementById('staffOpenTaskCount').textContent = String(data.summary.open);
+        }).catch(() => {
+          document.getElementById('staffOpenTaskCount').textContent = '0';
+        });
+        Api.get('modules/submissions.php?status=all&page=1').then((data) => {
+          document.getElementById('staffDueReminderCount').textContent =
+            String(data.summary.due + data.summary.late);
+        }).catch(() => {
+          document.getElementById('staffDueReminderCount').textContent = '0';
+        });
+        document.querySelectorAll('.metric-card-link').forEach((card) => {
+          const openCard = () => {
+            location.href = 'modules/' + card.dataset.module + '/';
+          };
+          card.addEventListener('click', openCard);
+          card.addEventListener('keydown', (event) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault();
+              openCard();
+            }
+          });
+        });
+      } else if (user.role === 'System Administrator') {
+        document.getElementById('fallbackTopbar').hidden = true;
+        document.getElementById('fallbackDashboard').remove();
+        document.getElementById('administratorDashboard').hidden = false;
+        Layout.render(user, 'dashboard', document.getElementById('administratorDashboard'));
+        document.getElementById('adminWelcomeTitle').textContent = `Welcome back, ${user.name.split(/\s+/)[0]}`;
+        Api.get('masterfiles/users.php').then((data) => {
+          document.getElementById('adminAccountCount').textContent = String(data.total);
+        }).catch(() => {
+          document.getElementById('adminAccountCount').textContent = '—';
+        });
+      } else if (user.role === 'Cluster/Unit Head') {
+        document.getElementById('fallbackTopbar').hidden = true;
+        document.getElementById('fallbackDashboard').remove();
+        document.getElementById('headDashboard').hidden = false;
+        Layout.render(user, 'dashboard', document.getElementById('headDashboard'));
+        document.getElementById('headWelcomeTitle').textContent = `Welcome back, ${user.name.split(/\s+/)[0]}`;
+      } else if (user.role === 'Approving Authority') {
+        document.getElementById('fallbackTopbar').hidden = true;
+        document.getElementById('fallbackDashboard').remove();
+        document.getElementById('authorityDashboard').hidden = false;
+        Layout.render(user, 'dashboard', document.getElementById('authorityDashboard'));
+        document.getElementById('authorityWelcomeTitle').textContent = `Welcome back, ${user.name.split(/\s+/)[0]}`;
+      } else if (user.role === 'Records Personnel') {
+        document.getElementById('fallbackTopbar').hidden = true;
+        document.getElementById('fallbackDashboard').remove();
+        document.getElementById('recordsDashboard').hidden = false;
+        Layout.render(user, 'dashboard', document.getElementById('recordsDashboard'));
+        document.getElementById('recordsWelcomeTitle').textContent = `Welcome back, ${user.name.split(/\s+/)[0]}`;
+      } else {
+        document.getElementById('fallbackUserName').textContent = user.name;
+        document.getElementById('fallbackUserRole').textContent = user.role;
+      }
+      if (['Cluster/Unit Head', 'Approving Authority', 'Records Personnel'].includes(user.role)) {
+        document.querySelectorAll('.metric-card-link').forEach((card) => {
+          const openCard = () => {
+            const target = card.dataset.module;
+            location.href = target.startsWith('../')
+              ? 'modules/' + target.slice(3) + '/'
+              : 'modules/' + target + '/';
+          };
+          card.addEventListener('click', openCard);
+          card.addEventListener('keydown', (event) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault();
+              openCard();
+            }
+          });
+        });
+      }
+      document.body.classList.remove('is-loading');
+    }).catch(() => {
+      document.body.classList.remove('is-loading');
+      document.querySelector('.content').insertAdjacentHTML('afterbegin',
+        '<div class="alert alert-error">Cannot reach the server. Check that Apache and MySQL are running.</div>');
+    });
+  </script>
+</body>
+</html>

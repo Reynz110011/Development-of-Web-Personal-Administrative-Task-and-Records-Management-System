@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Assistance Requests · Malasakit PATRMS</title>
+  <link rel="stylesheet" href="../../../assets/css/style.css">
+</head>
+<body class="is-loading" data-protected>
+  <main class="content module-content" id="staffPage" hidden>
+    <section class="module-head">
+      <div>
+        <p class="module-kicker">Medical assistance</p>
+        <h1>Assistance Requests</h1>
+        <p>Track individual requests using reference numbers and approved status information.</p>
+      </div>
+      <button class="btn btn-primary" type="button" id="addRequestBtn">Add new request</button>
+    </section>
+
+    <section class="module-stats" aria-label="Request overview">
+      <article><span class="module-stat-icon"><svg viewBox="0 0 24 24"><path d="M4 5h16v12H8l-4 3V5Z"/><path d="M8 9h8M8 13h5"/></svg></span><div><small>All requests</small><strong>—</strong></div></article>
+      <article><span class="module-stat-icon blue"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><div><small>Pending</small><strong>—</strong></div></article>
+      <article><span class="module-stat-icon amber"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg></span><div><small>Completed</small><strong>—</strong></div></article>
+    </section>
+
+    <section class="module-panel">
+      <div class="module-toolbar">
+        <label class="module-search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="m16 16 5 5"/></svg>
+          <input type="search" placeholder="Search by reference number or request details" aria-label="Search assistance requests">
+        </label>
+        <select id="requestStatus" aria-label="Filter request status">
+          <option value="all">All statuses</option>
+          <option value="pending">Pending</option>
+          <option value="ongoing">Ongoing</option>
+          <option value="completed">Completed</option>
+          <option value="cancelled">Cancelled</option>
+        </select>
+      </div>
+
+      <div class="module-table-wrap">
+        <table class="module-table">
+          <thead>
+            <tr>
+              <th>Reference</th>
+              <th>Requester</th>
+              <th>Assistance type</th>
+              <th>Date received</th>
+              <th>Status</th>
+              <th><span class="sr-only">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td colspan="6">
+                <div class="module-empty">
+                  <span class="module-empty-icon"><svg viewBox="0 0 24 24"><path d="M4 5h16v12H8l-4 3V5Z"/><path d="M8 9h8M8 13h5"/></svg></span>
+                  <strong>No assistance requests yet</strong>
+                  <p>Add the first request to begin tracking its status and activity.</p>
+                  <button class="btn btn-primary" type="button" id="emptyAddBtn">Add request</button>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="requestDialog" aria-labelledby="requestDialogTitle">
+    <form id="requestForm" novalidate>
+      <div class="dialog-head"><h2 id="requestDialogTitle">New assistance request</h2></div>
+      <div class="dialog-body">
+        <div class="field wide">
+          <label for="requestReference">Reference number <span class="req">*</span></label>
+          <input type="text" id="requestReference" maxlength="50" placeholder="Enter approved reference number">
+          <small class="field-error" id="requestReferenceError"></small>
+        </div>
+        <div class="field wide">
+          <label for="requesterName">Requester name <span class="req">*</span></label>
+          <input type="text" id="requesterName" maxlength="150" placeholder="Approved requester name">
+          <small class="field-error" id="requesterNameError"></small>
+        </div>
+        <div class="field">
+          <label for="assistanceType">Assistance type <span class="req">*</span></label>
+          <select id="assistanceType">
+            <option value="">— select type —</option>
+            <option>Medical Assistance</option>
+            <option>Letter Request</option>
+            <option>Hospital Coordination</option>
+            <option>Other approved request</option>
+          </select>
+          <small class="field-error" id="assistanceTypeError"></small>
+        </div>
+        <div class="field">
+          <label for="requestDate">Date received <span class="req">*</span></label>
+          <input type="date" id="requestDate">
+          <small class="field-error" id="requestDateError"></small>
+        </div>
+        <div class="field">
+          <label for="requestStatus">Status</label>
+          <select id="requestStatusDialog">
+            <option>Pending</option>
+            <option>Ongoing</option>
+            <option>Completed</option>
+            <option>Cancelled</option>
+          </select>
+          <small class="field-error" id="requestStatusDialogError"></small>
+        </div>
+        <div class="field wide">
+          <label for="requestNotes">Notes</label>
+          <textarea id="requestNotes" rows="4" maxlength="1000" placeholder="Enter approved and relevant details"></textarea>
+          <small class="field-error" id="requestNotesError"></small>
+        </div>
+      </div>
+      <div class="dialog-foot">
+        <button class="btn" type="button" id="cancelRequestBtn">Cancel</button>
+        <button class="btn btn-primary" type="submit">Save request</button>
+      </div>
+    </form>
+  </dialog>
+
+  <main class="content" id="deniedPage" hidden>
+    <div class="alert alert-error">This module is available only to Administrative Staff.</div>
+  </main>
+
+  <script src="../../../assets/js/api.js"></script>
+  <script src="../../../assets/js/auth.js"></script>
+  <script src="../../../assets/js/layout.js?v=20261220-role"></script>
+  <script>
+    function escapeText(value) {
+      const span = document.createElement('span');
+      span.textContent = value || '';
+      return span.innerHTML;
+    }
+
+    let requestsCache = [];
+    let editingRequestId = null;
+
+    async function loadRequests() {
+      const search = document.querySelector('.module-search input').value.trim();
+      const statusFilter = document.getElementById('requestStatus').value;
+      const params = new URLSearchParams({ q: search, status: statusFilter, page: '1' });
+      try {
+        const data = await Api.get('modules/assistance_requests.php?' + params);
+        requestsCache = data.requests;
+        renderRequests(data.requests, data.summary);
+      } catch (err) {
+        const tbody = document.querySelector('.module-table tbody');
+        tbody.innerHTML = `<tr><td colspan="6"><div class="module-empty"><strong>Unable to load requests</strong><p>${escapeText(err.message)}</p></div></td></tr>`;
+      }
+    }
+
+    function renderRequests(requests, summary) {
+      const statValues = document.querySelectorAll('.module-stats strong');
+      statValues[0].textContent = summary.all;
+      statValues[1].textContent = summary.pending;
+      statValues[2].textContent = summary.completed;
+
+      const tbody = document.querySelector('.module-table tbody');
+      if (!requests.length) {
+        tbody.innerHTML = `<tr><td colspan="6"><div class="module-empty">
+          <span class="module-empty-icon"><svg viewBox="0 0 24 24"><path d="M4 5h16v12H8l-4 3V5Z"/><path d="M8 9h8M8 13h5"/></svg></span>
+          <strong>No matching assistance requests</strong>
+          <p>Change the search or status filter, or add a new request.</p>
+        </div></td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = requests.map((request) => `<tr>
+        <td><strong>${escapeText(request.reference)}</strong></td>
+        <td>${escapeText(request.requester || '—')}</td>
+        <td>${escapeText(request.type || '—')}</td>
+        <td>${escapeText(request.date || '—')}</td>
+        <td><span class="badge">${escapeText(request.status)}</span></td>
+        <td><button class="btn btn-sm" type="button" data-edit-request="${escapeText(String(request.id))}">Edit</button></td>
+      </tr>`).join('');
+      tbody.querySelectorAll('[data-edit-request]').forEach((button) => {
+        button.addEventListener('click', () => openRequestDialog(Number(button.dataset.editRequest)));
+      });
+    }
+
+    function setRequestError(fieldId, message) {
+      const field = document.getElementById(fieldId);
+      const error = document.getElementById(fieldId + 'Error');
+      if (field) field.setAttribute('aria-invalid', message ? 'true' : 'false');
+      if (error) error.textContent = message || '';
+    }
+
+    function clearRequestErrors() {
+      ['requestReference', 'requesterName', 'assistanceType', 'requestDate', 'requestStatusDialog', 'requestNotes'].forEach((fieldId) => {
+        setRequestError(fieldId, '');
+      });
+    }
+
+    function openRequestDialog(requestId = null) {
+      const dialog = document.getElementById('requestDialog');
+      const form = document.getElementById('requestForm');
+      const title = document.getElementById('requestDialogTitle');
+      editingRequestId = requestId;
+      form.reset();
+      clearRequestErrors();
+
+      if (requestId !== null) {
+        const request = requestsCache.find((item) => Number(item.id) === requestId);
+        if (!request) return;
+        title.textContent = 'Edit assistance request';
+        document.getElementById('requestReference').value = request.reference || '';
+        document.getElementById('requesterName').value = request.requester || '';
+        document.getElementById('assistanceType').value = request.type || '';
+        document.getElementById('requestDate').value = request.date || new Date().toISOString().slice(0, 10);
+        document.getElementById('requestStatusDialog').value = request.status || 'Pending';
+        document.getElementById('requestNotes').value = request.notes || '';
+      } else {
+        title.textContent = 'New assistance request';
+        document.getElementById('requestDate').value = new Date().toISOString().slice(0, 10);
+      }
+
+      if (!dialog.open) dialog.showModal();
+    }
+
+    Auth.requireLogin().then((user) => {
+      if (user.role !== 'Administrative Staff') {
+        document.getElementById('deniedPage').hidden = false;
+        document.body.classList.remove('is-loading');
+        return;
+      }
+
+      document.getElementById('staffPage').hidden = false;
+      Layout.render(user, 'assistance', document.getElementById('staffPage'));
+      document.body.classList.remove('is-loading');
+      const dialog = document.getElementById('requestDialog');
+      document.getElementById('addRequestBtn').addEventListener('click', () => openRequestDialog());
+      document.getElementById('emptyAddBtn').addEventListener('click', () => openRequestDialog());
+      document.getElementById('cancelRequestBtn').addEventListener('click', () => {
+        document.getElementById('requestForm').reset();
+        clearRequestErrors();
+        editingRequestId = null;
+        dialog.close();
+      });
+      dialog.addEventListener('cancel', () => {
+        document.getElementById('requestForm').reset();
+        clearRequestErrors();
+        editingRequestId = null;
+      });
+      document.querySelector('.module-search input').addEventListener('input', loadRequests);
+      document.getElementById('requestStatus').addEventListener('change', loadRequests);
+      const today = new Date().toISOString().slice(0, 10);
+      document.getElementById('requestDate').value = today;
+      document.getElementById('requestDate').max = today;
+      ['requestReference', 'requesterName', 'assistanceType', 'requestDate', 'requestStatusDialog', 'requestNotes'].forEach((fieldId) => {
+        document.getElementById(fieldId).addEventListener('input', () => setRequestError(fieldId, ''));
+        document.getElementById(fieldId).addEventListener('change', () => setRequestError(fieldId, ''));
+      });
+      loadRequests();
+      document.getElementById('requestForm').addEventListener('submit', async (event) => {
+        event.preventDefault();
+        clearRequestErrors();
+
+        const reference = document.getElementById('requestReference');
+        const requester = document.getElementById('requesterName');
+        const assistanceType = document.getElementById('assistanceType');
+        const dateReceived = document.getElementById('requestDate');
+        const status = document.getElementById('requestStatusDialog');
+        const notes = document.getElementById('requestNotes');
+
+        const referenceValue = reference.value.trim().replace(/\s+/g, '').toUpperCase();
+        const requesterValue = requester.value.trim().replace(/\s+/g, ' ');
+        let firstInvalid = null;
+
+        if (!referenceValue) {
+          setRequestError('requestReference', 'Reference number is required.');
+          firstInvalid = reference;
+        } else if (referenceValue.length < 3 || referenceValue.length > 50) {
+          setRequestError('requestReference', 'Use 3 to 50 characters.');
+          firstInvalid = firstInvalid || reference;
+        } else if (!/^[A-Z0-9][A-Z0-9/._-]*$/.test(referenceValue)) {
+          setRequestError('requestReference', 'Use only letters, numbers, slash, dot, dash or underscore.');
+          firstInvalid = firstInvalid || reference;
+        } else if (requestsCache.some((request) =>
+          Number(request.id) !== editingRequestId &&
+          String(request.reference || '').trim().replace(/\s+/g, '').toUpperCase() === referenceValue
+        )) {
+          setRequestError('requestReference', 'This reference number already exists.');
+          firstInvalid = firstInvalid || reference;
+        }
+
+        if (!requesterValue) {
+          setRequestError('requesterName', 'Requester name is required.');
+          firstInvalid = firstInvalid || requester;
+        } else if (requesterValue.length < 2 || requesterValue.length > 150) {
+          setRequestError('requesterName', 'Use 2 to 150 characters.');
+          firstInvalid = firstInvalid || requester;
+        } else if (/^\d+$/.test(requesterValue)) {
+          setRequestError('requesterName', 'Enter a valid requester name.');
+          firstInvalid = firstInvalid || requester;
+        }
+
+        if (!assistanceType.value) {
+          setRequestError('assistanceType', 'Choose an assistance type.');
+          firstInvalid = firstInvalid || assistanceType;
+        }
+
+        if (!dateReceived.value) {
+          setRequestError('requestDate', 'Date received is required.');
+          firstInvalid = firstInvalid || dateReceived;
+        } else if (dateReceived.value > today) {
+          setRequestError('requestDate', 'Date received cannot be in the future.');
+          firstInvalid = firstInvalid || dateReceived;
+        }
+
+        if (!['Pending', 'Ongoing', 'Completed', 'Cancelled'].includes(status.value)) {
+          setRequestError('requestStatusDialog', 'Choose a valid request status.');
+          firstInvalid = firstInvalid || status;
+        }
+
+        if (notes.value.trim().length > 1000) {
+          setRequestError('requestNotes', 'Notes must not exceed 1000 characters.');
+          firstInvalid = firstInvalid || notes;
+        }
+
+        if (firstInvalid) {
+          firstInvalid.focus();
+          return;
+        }
+
+        const submitButton = document.querySelector('#requestForm button[type="submit"]');
+        submitButton.disabled = true;
+        submitButton.textContent = 'Saving…';
+        try {
+          const result = await Api.post('modules/assistance_requests.php', {
+            action: 'save',
+            id: editingRequestId || 0,
+            reference_no: referenceValue,
+            requester_name: requesterValue,
+            assistance_type: assistanceType.value,
+            date_received: dateReceived.value,
+            status: status.value,
+            notes: notes.value.trim(),
+          });
+          dialog.close();
+          document.getElementById('requestForm').reset();
+          editingRequestId = null;
+          await loadRequests();
+        } catch (err) {
+          const errors = (err.data && err.data.errors) || {};
+          let firstError = null;
+          Object.entries(errors).forEach(([fieldId, message]) => {
+            setRequestError(fieldId, message);
+            if (!firstError) firstError = document.getElementById(fieldId);
+          });
+          if (!firstError) await Auth.showMessage('Unable to save request', err.message);
+          if (firstError) firstError.focus();
+        } finally {
+          submitButton.disabled = false;
+          submitButton.textContent = 'Save request';
+        }
+      });
+      if (new URLSearchParams(location.search).get('new') === '1') openRequestDialog();
+    }).catch(() => {
+      document.body.classList.remove('is-loading');
+    });
+  </script>
+</body>
+</html>

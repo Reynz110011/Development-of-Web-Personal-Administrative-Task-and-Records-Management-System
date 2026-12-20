@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in · Malasakit PATRMS</title>
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body class="login-page">
+
+  <form class="login-card" id="loginForm" novalidate>
+    <div>
+      <h1>Malasakit PATRMS</h1>
+      <p class="muted">DOH-CHD Northern Mindanao · Malasakit Program Unit<br>Authorized personnel only.</p>
+    </div>
+
+    <div id="notice" class="alert alert-info" hidden>Your session has expired. Please sign in again.</div>
+    <div id="error" class="alert alert-error" role="alert" aria-live="assertive" hidden></div>
+
+    <div class="field">
+      <label for="username">Username</label>
+      <input type="text" id="username" name="username" maxlength="50" autocomplete="username" autofocus required>
+    </div>
+
+    <div class="field">
+      <label for="password">Password</label>
+      <input type="password" id="password" name="password" autocomplete="current-password" required>
+    </div>
+
+    <label class="check"><input type="checkbox" id="showPassword"> Show password</label>
+
+    <button class="btn btn-primary" type="submit" id="submitBtn">Sign in</button>
+  </form>
+
+  <script src="assets/js/api.js"></script>
+  <script src="assets/js/auth.js"></script>
+  <script>
+    const form    = document.getElementById('loginForm');
+    const errorEl = document.getElementById('error');
+    const btn     = document.getElementById('submitBtn');
+    const userEl  = document.getElementById('username');
+    const passEl  = document.getElementById('password');
+
+    function showError(msg) {
+      errorEl.textContent = msg;
+      errorEl.hidden = false;
+    }
+
+    // Already signed in? Go straight to the dashboard.
+    Auth.redirectIfSignedIn().catch(() => { /* server down: the form still shows; submit will explain */ });
+
+    if (new URLSearchParams(location.search).has('expired')) {
+      document.getElementById('notice').hidden = false;
+    }
+
+    document.getElementById('showPassword').addEventListener('change', (e) => {
+      passEl.type = e.target.checked ? 'text' : 'password';
+    });
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      errorEl.hidden = true;
+
+      if (!userEl.value.trim() || !passEl.value) {
+        showError('Enter your username and password.');
+        (userEl.value.trim() ? passEl : userEl).focus();
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = 'Signing in…';
+      try {
+        await Auth.login(userEl.value.trim(), passEl.value);
+        location.replace(Api.root + 'pages/dashboard.html');
+      } catch (err) {
+        showError(err.message);
+        passEl.value = '';
+        passEl.focus();
+        btn.disabled = false;
+        btn.textContent = 'Sign in';
+      }
+    });
+  </script>
+</body>
+</html>

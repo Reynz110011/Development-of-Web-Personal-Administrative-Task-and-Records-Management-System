@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reports · Malasakit PATRMS</title>
+  <link rel="stylesheet" href="../../../assets/css/style.css">
+</head>
+<body class="is-loading" data-protected>
+  <main class="content module-content" id="reportPage" hidden>
+    <section class="module-head">
+      <div><p class="module-kicker">Program and M&amp;E reports</p><h1>Generate Reports</h1><p>Review and export authorized PATRMS summaries.</p></div>
+      <div style="display:flex; gap:.5rem; flex-wrap:wrap;">
+        <button class="btn" type="button" id="printReportBtn">Print</button>
+        <button class="btn btn-primary" type="button" id="downloadReportBtn">Download CSV</button>
+      </div>
+    </section>
+
+    <section class="module-panel report-filter-panel">
+      <div class="module-toolbar">
+        <select id="reportType" aria-label="Report type">
+          <option value="monthly-accomplishments">Monthly Program Accomplishments</option>
+          <option value="patient-assistance">Patient Assistance Data</option>
+          <option value="facility-compliance">Health Facility Compliance</option>
+          <option value="me-findings">M&amp;E Findings and Corrective Actions</option>
+          <option value="submissions">Required Reports and Documentary Submissions</option>
+          <option value="tasks">Outstanding Tasks and Corrective Actions</option>
+        </select>
+        <label>From <input type="date" id="reportFrom"></label>
+        <label>To <input type="date" id="reportTo"></label>
+        <button class="btn" type="button" id="generateReportBtn">Generate</button>
+      </div>
+    </section>
+
+    <section class="module-panel report-output" id="reportOutput">
+      <div class="panel-head"><div><h2 id="reportTitle">Monthly Program Accomplishments</h2><p class="muted" id="reportMeta">Authorized summary</p></div></div>
+      <div class="module-table-wrap">
+        <table class="module-table" id="reportTable">
+          <thead><tr><th>Loading report…</th></tr></thead>
+          <tbody><tr><td><div class="module-empty"><strong>Preparing report</strong></div></td></tr></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script src="../../../assets/js/api.js"></script>
+  <script src="../../../assets/js/auth.js"></script>
+  <script src="../../../assets/js/layout.js?v=20261220-role"></script>
+  <script>
+    let currentReport = null;
+    const $ = (id) => document.getElementById(id);
+
+    function escapeText(value) {
+      const span = document.createElement('span');
+      span.textContent = value == null ? '' : String(value);
+      return span.innerHTML;
+    }
+
+    function csvCell(value) {
+      const text = value == null ? '' : String(value);
+      return '"' + text.replace(/"/g, '""') + '"';
+    }
+
+    async function generateReport() {
+      const params = new URLSearchParams({ type: $('reportType').value });
+      if ($('reportFrom').value) params.set('from', $('reportFrom').value);
+      if ($('reportTo').value) params.set('to', $('reportTo').value);
+      try {
+        const report = await Api.get('modules/reports.php?' + params);
+        currentReport = report;
+        $('reportTitle').textContent = report.title;
+        $('reportMeta').textContent =
+          ($('reportFrom').value || 'All dates') + ' to ' + ($('reportTo').value || 'All dates');
+        const table = $('reportTable');
+        table.querySelector('thead').innerHTML =
+          '<tr>' + report.headers.map((header) => `<th>${escapeText(header)}</th>`).join('') + '</tr>';
+        table.querySelector('tbody').innerHTML = report.rows.length
+          ? report.rows.map((row) => '<tr>' + row.map((value) =>
+              `<td>${escapeText(value)}</td>`).join('') + '</tr>').join('')
+          : '<tr><td colspan="' + report.headers.length + '"><div class="module-empty"><strong>No report data found</strong><p>Adjust the report type or date range.</p></div></td></tr>';
+      } catch (err) {
+        $('reportTitle').textContent = 'Report unavailable';
+        $('reportTable').querySelector('tbody').innerHTML =
+          `<tr><td><div class="module-empty"><strong>Unable to generate report</strong><p>${escapeText(err.message)}</p></div></td></tr>`;
+      }
+    }
+
+    Auth.requireLogin().then((user) => {
+      const allowed = [
+        'System Administrator', 'Administrative Staff', 'Cluster/Unit Head',
+        'Approving Authority', 'Records Personnel'
+      ];
+      if (!allowed.includes(user.role)) {
+        location.replace(Api.root + 'pages/dashboard.html');
+        return;
+      }
+      $('reportPage').hidden = false;
+      Layout.render(user, 'reports', $('reportPage'));
+      document.body.classList.remove('is-loading');
+      $('generateReportBtn').addEventListener('click', generateReport);
+      $('reportType').addEventListener('change', generateReport);
+      $('printReportBtn').addEventListener('click', () => window.print());
+      $('downloadReportBtn').addEventListener('click', () => {
+        if (!currentReport) return;
+        const lines = [
+          currentReport.headers.map(csvCell).join(','),
+          ...currentReport.rows.map((row) => row.map(csvCell).join(',')),
+        ];
+        const blob = new Blob([lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = currentReport.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.csv';
+        link.click();
+        URL.revokeObjectURL(url);
+      });
+      generateReport();
+    }).catch(() => document.body.classList.remove('is-loading'));
+  </script>
+</body>
+</html>

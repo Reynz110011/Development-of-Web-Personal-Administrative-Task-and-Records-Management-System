@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Approvals · Malasakit PATRMS</title><link rel="stylesheet" href="../../../assets/css/style.css"></head>
+<body class="is-loading" data-protected>
+  <main class="content module-content" id="staffPage" hidden>
+    <section class="module-head"><div><p class="module-kicker">Approving Authority</p><h1>Pending Approvals</h1><p>Review and approve or reject documents within assigned authority.</p></div></section>
+    <section class="module-panel"><div class="module-table-wrap"><table class="module-table"><thead><tr><th>Document</th><th>Reference</th><th>Status</th><th>Approval</th><th></th></tr></thead><tbody id="approvalRows"></tbody></table></div></section>
+  </main>
+  <dialog id="approvalDialog"><form id="approvalForm"><div class="dialog-head"><h2>Document decision</h2></div><div class="dialog-body"><div class="field wide"><label for="approvalComments">Comments</label><textarea id="approvalComments" rows="4" maxlength="2000"></textarea><small class="field-error" id="approvalCommentsError"></small></div></div><div class="dialog-foot"><button class="btn" type="button" id="rejectBtn">Reject</button><button class="btn btn-primary" type="submit">Approve</button></div></form></dialog>
+  <script src="../../../assets/js/api.js"></script><script src="../../../assets/js/auth.js"></script><script src="../../../assets/js/layout.js?v=20261220-role"></script>
+  <script>
+    let approvalId=null, approvalAction='approve';
+    const $=(id)=>document.getElementById(id);
+    async function loadApprovals(){const d=await Api.get('modules/records.php?archive=active&page=1');const rows=d.records.filter(r=>r.approval_status==='Reviewed'||r.approval_status==='Pending');$('approvalRows').innerHTML=rows.length?rows.map(r=>`<tr><td><strong>${r.document_title}</strong></td><td>${r.reference_no}</td><td>${r.document_status}</td><td>${r.approval_status}</td><td><button class="btn btn-sm" type="button" data-approval="${r.id}">Decide</button></td></tr>`).join(''):'<tr><td colspan="5"><div class="module-empty"><strong>No documents pending approval</strong></div></td></tr>';document.querySelectorAll('[data-approval]').forEach(b=>b.onclick=()=>{approvalId=Number(b.dataset.approval);$('approvalComments').value='';$('approvalDialog').showModal();});}
+    Auth.requireLogin().then(user=>{if(user.role!=='Approving Authority'){location.replace(Api.root+'pages/dashboard.html');return;}$('staffPage').hidden=false;Layout.render(user,'records',$('staffPage'));document.body.classList.remove('is-loading');$('rejectBtn').onclick=()=>{approvalAction='reject';submitApproval();};$('approvalForm').onsubmit=e=>{e.preventDefault();approvalAction='approve';submitApproval();};loadApprovals();}).catch(()=>document.body.classList.remove('is-loading'));
+    async function submitApproval(){try{await Api.post('modules/records.php',{action:approvalAction,id:approvalId,comments:$('approvalComments').value});$('approvalDialog').close();loadApprovals();}catch(err){$('approvalCommentsError').textContent=(err.data&&err.data.errors&&err.data.errors.comments)||err.message;}}
+  </script>
+</body>
+</html>

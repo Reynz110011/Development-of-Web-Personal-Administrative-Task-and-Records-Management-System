@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>User Accounts · Malasakit PATRMS</title>
+  <link rel="stylesheet" href="../../assets/css/style.css?v=20261220-sidebar">
+</head>
+<body class="is-loading" data-protected>
+  <header class="topbar">
+    <strong>Malasakit PATRMS</strong>
+    <div style="display:flex; gap:1rem; align-items:center;">
+      <div class="who"><span id="userName"></span><small id="userRole"></small></div>
+      <button class="btn" id="logoutBtn" type="button">Sign out</button>
+    </div>
+  </header>
+
+  <main class="content wide">
+    <div id="denied" class="alert alert-error" hidden>Only the System Administrator can manage user accounts.</div>
+
+    <section id="app" hidden>
+      <div class="page-head">
+        <div>
+          <h1>User Accounts</h1>
+          <p class="muted">Create accounts, assign roles and deactivate people who should no longer sign in. <span id="count"></span></p>
+        </div>
+        <button class="btn btn-primary" id="addBtn" type="button">Add user</button>
+      </div>
+
+      <div id="flash" class="flash" role="status" aria-live="polite"></div>
+
+      <form class="toolbar" id="filters">
+        <input type="search" id="q" placeholder="Search name, username, email or position" aria-label="Search users">
+        <select id="status" aria-label="Show">
+          <option value="all">All</option>
+          <option value="active">Active</option>
+          <option value="inactive">Inactive</option>
+        </select>
+        <button class="btn" type="submit">Search</button>
+      </form>
+
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Name</th><th>Username</th><th>Role</th><th>Office</th><th>Last sign-in</th><th>Status</th><th></th>
+            </tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+
+      <div class="pager">
+        <span id="pageInfo"></span>
+        <div class="btns">
+          <button class="btn btn-sm" id="prevBtn" type="button">Previous</button>
+          <button class="btn btn-sm" id="nextBtn" type="button">Next</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Add / edit dialog -->
+  <dialog id="userDialog" aria-labelledby="dialogTitle">
+    <form id="userForm" novalidate>
+      <div class="dialog-head"><h2 id="dialogTitle">Add user</h2></div>
+
+      <div class="dialog-body">
+        <div id="formError" class="alert alert-error wide" role="alert" hidden></div>
+
+        <div class="field wide" data-field="full_name">
+          <label for="full_name">Full name <span class="req" title="Required">*</span></label>
+          <input type="text" id="full_name" maxlength="150" autocomplete="off">
+          <small class="field-error"></small>
+        </div>
+
+        <div class="field" data-field="username">
+          <label for="username">Username <span class="req" title="Required">*</span></label>
+          <input type="text" id="username" maxlength="50" autocomplete="off" autocapitalize="off" spellcheck="false">
+          <small class="field-error"></small>
+        </div>
+
+        <div class="field" data-field="position_title">
+          <label for="position_title">Position / designation</label>
+          <input type="text" id="position_title" maxlength="120" autocomplete="off">
+          <small class="field-error"></small>
+        </div>
+
+        <div class="field" data-field="role_id">
+          <label for="role_id">Role <span class="req" title="Required">*</span></label>
+          <select id="role_id"></select>
+          <small class="help" id="roleHelp" hidden>You cannot change your own role.</small>
+          <small class="field-error"></small>
+        </div>
+
+        <div class="field" data-field="office_id">
+          <label for="office_id">Office / unit</label>
+          <select id="office_id"></select>
+          <small class="field-error"></small>
+        </div>
+
+        <div class="field wide" data-field="email">
+          <label for="email">Email</label>
+          <input type="email" id="email" maxlength="150" autocomplete="off">
+          <small class="field-error"></small>
+        </div>
+
+        <div class="field wide" data-field="password">
+          <label for="password"><span id="pwLabel">Password</span> <span class="req" id="pwReq" title="Required">*</span></label>
+          <div class="pw-row">
+            <input type="password" id="password" maxlength="72" autocomplete="new-password">
+            <button class="btn" type="button" id="genBtn">Generate</button>
+          </div>
+          <div class="pw-tools">
+            <label class="check"><input type="checkbox" id="showPw"> Show password</label>
+          </div>
+          <small class="help" id="pwHelp"></small>
+          <small class="field-error"></small>
+        </div>
+      </div>
+
+      <div class="dialog-foot">
+        <button class="btn" type="button" id="cancelBtn">Cancel</button>
+        <button class="btn btn-primary" type="submit" id="saveBtn">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="../../assets/js/api.js"></script>
+  <script src="../../assets/js/auth.js?v=20261220-4"></script>
+  <script src="../../assets/js/layout.js?v=20261220-active"></script>
+  <script>
+    /* ------------------------------------------------------------------ helpers */
+    const $ = (id) => document.getElementById(id);
+
+    /** Build an element. Text is always inserted as text (never as HTML), so names cannot inject markup. */
+    function el(tag, props = {}, ...kids) {
+      const n = document.createElement(tag);
+      for (const [k, v] of Object.entries(props)) {
+        if (k === 'class') n.className = v;
+        else if (k === 'text') n.textContent = v;
+        else if (k.startsWith('on')) n.addEventListener(k.slice(2), v);
+        else if (v === true) n.setAttribute(k, '');
+        else if (v !== false && v != null) n.setAttribute(k, v);
+      }
+      kids.flat().forEach((c) => n.append(c));
+      return n;
+    }
+
+    function formatDate(s) {
+      if (!s) return 'Never';
+      const d = new Date(s.replace(' ', 'T'));
+      return isNaN(d) ? s : d.toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' });
+    }
+
+    let flashTimer;
+    function flash(type, message) {
+      clearTimeout(flashTimer);
+      $('flash').replaceChildren(el('div', { class: 'alert alert-' + type, text: message }));
+      if (type === 'success') flashTimer = setTimeout(() => $('flash').replaceChildren(), 6000);
+    }
+
+    /* Readable passphrase: five random common words + number + symbol (crypto-grade randomness). */
+    const WORDS = ('apple arrow basket beach berry bird blanket boat book bottle bridge brush bucket butter cabin cactus camel candle canoe ' +
+      'carpet castle cherry circle cliff clock cloud clover coconut coffee copper coral cotton cousin crayon crown daisy desert dolphin donkey ' +
+      'dragon drawer eagle engine fabric falcon feather fiddle field flower forest fountain garden ginger glass goose grape guitar hammer harbor ' +
+      'hazel heron honey island jacket jungle kettle kitten ladder lantern lemon letter lizard magnet mango maple marble meadow melon mirror ' +
+      'monkey mountain muffin needle orange orchid otter paddle pencil pepper piano pillow planet pocket pumpkin puzzle rabbit rainbow ribbon ' +
+      'river rocket saddle salmon sandal shadow silver spoon spring squirrel stable stream summer sunset table teapot thunder ticket timber ' +
+      'tomato towel train tulip turtle valley velvet violin walnut wheel willow window winter yellow zebra anchor basil bamboo breeze buffalo ' +
+      'cookie dancer doctor flame garlic harvest jasmine kernel lagoon lotus medal napkin oasis parrot peanut pebble pigeon pioneer rooster ' +
+      'saucer scarf sparrow tiger trumpet umbrella village wagon whistle').split(' ');
+    const UNIQUE_WORDS = [...new Set(WORDS)];
+
+    function randInt(max) {
+      const limit = Math.floor(4294967296 / max) * max;   // avoids modulo bias
+      const a = new Uint32Array(1);
+      do { crypto.getRandomValues(a); } while (a[0] >= limit);
+      return a[0] % max;
+    }
+    function passphrase() {
+      const picked = [];
+      while (picked.length < 5) {
+        const w = UNIQUE_WORDS[randInt(UNIQUE_WORDS.length)];
+        if (!picked.includes(w)) picked.push(w[0].toUpperCase() + w.slice(1));
+      }
+      return picked.join('-') + '-' + (10 + randInt(90)) + '!@#%&*?'[randInt(7)];
+    }
+
+    /* ------------------------------------------------------------------ list */
+    const state = { page: 1, q: '', status: 'all', roles: [], offices: [], editing: null };
+
+    async function load() {
+      const tbody = $('rows');
+      tbody.replaceChildren(el('tr', {}, el('td', { class: 'empty', colspan: '7', text: 'Loading…' })));
+      try {
+        const params = new URLSearchParams({ q: state.q, status: state.status, page: state.page });
+        const d = await Api.get('masterfiles/users.php?' + params);
+        const pages = Math.max(1, Math.ceil(d.total / d.per_page));
+        if (state.page > pages) { state.page = pages; return load(); }
+        state.roles = d.roles;
+        state.offices = d.offices;
+        render(d, pages);
+      } catch (err) {
+        tbody.replaceChildren(el('tr', {}, el('td', { class: 'empty', colspan: '7', text: err.message })));
+      }
+    }
+
+    function render(d, pages) {
+      $('count').textContent = d.total + (d.total === 1 ? ' account.' : ' accounts.');
+      const tbody = $('rows');
+      if (!d.users.length) {
+        tbody.replaceChildren(el('tr', {}, el('td', { class: 'empty', colspan: '7', text: 'No users found.' })));
+      } else {
+        tbody.replaceChildren(...d.users.map(userRow));
+      }
+      $('pageInfo').textContent = 'Page ' + d.page + ' of ' + pages;
+      $('prevBtn').disabled = d.page <= 1;
+      $('nextBtn').disabled = d.page >= pages;
+    }
+
+    function userRow(u) {
+      const nameCell = el('td', {},
+        el('strong', { text: u.full_name }),
+        u.is_self ? el('span', { class: 'badge badge-you', text: 'You' }) : '',
+        u.position_title ? el('span', { class: 'sub', text: u.position_title }) : '',
+        u.email ? el('span', { class: 'sub', text: u.email }) : '');
+
+      const toggleBtn = el('button', {
+        class: 'btn btn-sm', type: 'button',
+        text: u.is_active ? 'Deactivate' : 'Activate',
+        disabled: u.is_self,
+        title: u.is_self ? 'You cannot deactivate your own account.' : null,
+        onclick: () => toggleUser(u),
+      });
+
+      return el('tr', { class: u.is_active ? '' : 'is-inactive' },
+        nameCell,
+        el('td', { text: u.username }),
+        el('td', { text: u.role_name }),
+        el('td', { text: u.office_name || '—' }),
+        el('td', { text: formatDate(u.last_login_at) }),
+        el('td', {}, el('span', { class: 'badge' + (u.is_active ? ' badge-on' : ''), text: u.is_active ? 'Active' : 'Inactive' })),
+        el('td', { class: 'actions' },
+          el('button', { class: 'btn btn-sm', type: 'button', text: 'Edit', onclick: () => openDialog(u) }), ' ', toggleBtn));
+    }
+
+    async function toggleUser(u) {
+      const accepted = await confirmAccountToggle(u);
+      if (!accepted) return;
+      try {
+        const r = await Api.post('masterfiles/users.php', { action: 'toggle', id: u.id });
+        flash('success', u.full_name + ': ' + r.message.toLowerCase());
+        load();
+        await Auth.showMessage(u.is_active ? 'Account deactivated' : 'Account activated', r.message);
+      } catch (err) {
+        flash('error', err.message);
+        await Auth.showMessage('Unable to change account', err.message);
+      }
+    }
+
+    function escapeText(value) {
+      const span = document.createElement('span');
+      span.textContent = value == null ? '' : String(value);
+      return span.innerHTML;
+    }
+
+    function confirmAccountToggle(u) {
+      return new Promise((resolve) => {
+        const existing = document.querySelector('.app-confirm-overlay.account-confirm');
+        if (existing) existing.remove();
+        const deactivating = u.is_active;
+        const overlay = document.createElement('div');
+        overlay.className = 'app-confirm-overlay account-confirm';
+        overlay.innerHTML = `
+          <div class="app-confirm app-confirm-panel" role="dialog" aria-modal="true" aria-labelledby="accountConfirmTitle">
+            <div class="app-confirm-icon${deactivating ? ' is-danger' : ''}" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M12 9v4M12 17v.01M10.3 4.1 2.8 17a2 2 0 0 0 1.7 3h15a2 2 0 0 0 1.7-3L13.7 4.1a2 2 0 0 0-3.4 0Z"/></svg>
+            </div>
+            <h2 id="accountConfirmTitle">${deactivating ? 'Deactivate account?' : 'Activate account?'}</h2>
+            <p>${deactivating
+              ? 'Deactivate ' + escapeText(u.full_name) + '?<br><br>They will be signed out and will not be able to sign in until activated again.'
+              : 'Activate ' + escapeText(u.full_name) + '?<br><br>They will be able to sign in again.'}</p>
+            <div class="app-confirm-actions">
+              <button type="button" class="btn" id="accountConfirmCancel">Cancel</button>
+              <button type="button" class="btn ${deactivating ? 'btn-danger' : 'btn-primary'}" id="accountConfirmAccept">${deactivating ? 'Deactivate' : 'Activate'}</button>
+            </div>
+          </div>`;
+        document.documentElement.appendChild(overlay);
+        const finish = (accepted) => {
+          overlay.remove();
+          resolve(accepted);
+        };
+        overlay.querySelector('#accountConfirmCancel').addEventListener('click', () => finish(false));
+        overlay.querySelector('#accountConfirmAccept').addEventListener('click', () => finish(true));
+        overlay.addEventListener('click', (event) => {
+          if (event.target === overlay) finish(false);
+        });
+        overlay.querySelector('#accountConfirmCancel').focus();
+      });
+    }
+
+    /* ------------------------------------------------------------------ dialog */
+    function fillSelect(select, items, blankLabel, selected) {
+      select.replaceChildren(el('option', { value: '', text: blankLabel }),
+        ...items.map((i) => el('option', { value: i.id, text: i.name })));
+      select.value = selected ? String(selected) : '';
+    }
+
+    function clearErrors() {
+      $('formError').hidden = true;
+      document.querySelectorAll('#userForm .field').forEach((f) => {
+        f.classList.remove('has-error');
+        f.querySelector('.field-error').textContent = '';
+      });
+    }
+
+    function setFieldError(name, message) {
+      const f = document.querySelector('#userForm .field[data-field="' + name + '"]');
+      if (!f) return false;
+      f.classList.add('has-error');
+      f.querySelector('.field-error').textContent = message;
+      return true;
+    }
+
+    function openDialog(user) {
+      state.editing = user || null;
+      clearErrors();
+      $('userForm').reset();
+      const editing = !!user;
+      $('dialogTitle').textContent = editing ? 'Edit user' : 'Add user';
+      $('full_name').value      = user ? user.full_name : '';
+      $('username').value       = user ? user.username : '';
+      $('position_title').value = user ? (user.position_title || '') : '';
+      $('email').value          = user ? (user.email || '') : '';
+      fillSelect($('role_id'), state.roles, '— choose a role —', user && user.role_id);
+      fillSelect($('office_id'), state.offices, '— none —', user && user.office_id);
+      $('role_id').disabled = !!(user && user.is_self);
+      $('roleHelp').hidden  = !(user && user.is_self);
+
+      $('password').type = 'password';
+      $('showPw').checked = false;
+      $('pwLabel').textContent = editing ? 'New password' : 'Password';
+      $('pwReq').hidden = editing;
+      $('pwHelp').textContent = editing
+        ? 'Leave blank to keep the current password. Fill it in only to reset it.'
+        : 'At least 10 characters. Use “Generate” for a strong, readable passphrase, then give it to the user.';
+      $('saveBtn').disabled = false;
+      $('saveBtn').textContent = 'Save';
+      $('userDialog').showModal();
+      $('full_name').focus();
+    }
+
+    $('addBtn').addEventListener('click', () => openDialog(null));
+    $('cancelBtn').addEventListener('click', () => $('userDialog').close());
+
+    $('genBtn').addEventListener('click', () => {
+      $('password').value = passphrase();
+      $('password').type = 'text';
+      $('showPw').checked = true;
+    });
+    $('showPw').addEventListener('change', (e) => { $('password').type = e.target.checked ? 'text' : 'password'; });
+
+    $('userForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      clearErrors();
+      const body = {
+        action: 'save',
+        id: state.editing ? state.editing.id : 0,
+        full_name: $('full_name').value,
+        position_title: $('position_title').value,
+        username: $('username').value,
+        email: $('email').value,
+        password: $('password').value,
+        role_id: state.editing && state.editing.is_self ? state.editing.role_id : $('role_id').value,
+        office_id: $('office_id').value,
+      };
+      $('saveBtn').disabled = true;
+      $('saveBtn').textContent = 'Saving…';
+      try {
+        const r = await Api.post('masterfiles/users.php', body);
+        $('userDialog').close();
+        flash('success', r.message);
+        load();
+      } catch (err) {
+        const errors = (err.data && err.data.errors) || {};
+        let first = null;
+        for (const [name, msg] of Object.entries(errors)) {
+          if (setFieldError(name, msg) && !first) first = name;
+        }
+        if (first) {
+          const ctl = $(first);
+          if (ctl && !ctl.disabled) ctl.focus();
+        } else {
+          $('formError').textContent = err.message;
+          $('formError').hidden = false;
+        }
+        $('saveBtn').disabled = false;
+        $('saveBtn').textContent = 'Save';
+      }
+    });
+
+    /* ------------------------------------------------------------------ filters, paging */
+    $('filters').addEventListener('submit', (e) => {
+      e.preventDefault();
+      state.q = $('q').value.trim();
+      state.status = $('status').value;
+      state.page = 1;
+      load();
+    });
+    $('status').addEventListener('change', () => {
+      state.status = $('status').value;
+      state.page = 1;
+      load();
+    });
+    $('prevBtn').addEventListener('click', () => { state.page--; load(); });
+    $('nextBtn').addEventListener('click', () => { state.page++; load(); });
+
+    /* ------------------------------------------------------------------ start */
+    Auth.requireLogin().then((user) => {
+      if (user.role === 'System Administrator') {
+        Layout.render(user, 'users');
+      } else {
+        $('userName').textContent = user.name;
+        $('userRole').textContent = user.role;
+      }
+      document.body.classList.remove('is-loading');
+      if (user.role !== 'System Administrator') {
+        $('denied').hidden = false;      // the server enforces this too; this just explains it
+        return;
+      }
+      $('app').hidden = false;
+      load();
+    }).catch(() => {
+      document.body.classList.remove('is-loading');
+      $('denied').textContent = 'Cannot reach the server. Check that Apache and MySQL are running.';
+      $('denied').hidden = false;
+    });
+  </script>
+</body>
+</html>

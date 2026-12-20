@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Records Release · Malasakit PATRMS</title><link rel="stylesheet" href="../../../assets/css/style.css"></head>
+<body class="is-loading" data-protected>
+  <main class="content module-content" id="staffPage" hidden>
+    <section class="module-head"><div><p class="module-kicker">Records Personnel</p><h1>Records for Release</h1><p>Officially record and release approved documents.</p></div></section>
+    <section class="module-panel"><div class="module-table-wrap"><table class="module-table"><thead><tr><th>Document</th><th>Reference</th><th>Status</th><th>Approval</th><th></th></tr></thead><tbody id="releaseRows"></tbody></table></div></section>
+  </main>
+  <dialog id="releaseDialog"><form id="releaseForm"><div class="dialog-head"><h2>Release document</h2></div><div class="dialog-body"><div class="field wide"><label for="releaseLocation">Archive location <span class="req">*</span></label><input type="text" id="releaseLocation" maxlength="255"><small class="field-error" id="releaseLocationError"></small></div><div class="field wide"><label for="releaseComments">Remarks</label><textarea id="releaseComments" rows="3" maxlength="2000"></textarea></div></div><div class="dialog-foot"><button class="btn" type="button" id="cancelReleaseBtn">Cancel</button><button class="btn btn-primary" type="submit">Release</button></div></form></dialog>
+  <script src="../../../assets/js/api.js"></script><script src="../../../assets/js/auth.js"></script><script src="../../../assets/js/layout.js?v=20261220-role"></script>
+  <script>
+    let releaseId=null;const $=(id)=>document.getElementById(id);
+    async function loadRelease(){const d=await Api.get('modules/records.php?archive=active&page=1');const rows=d.records.filter(r=>r.approval_status==='Approved'&&r.document_status!=='Released');$('releaseRows').innerHTML=rows.length?rows.map(r=>`<tr><td><strong>${r.document_title}</strong></td><td>${r.reference_no}</td><td>${r.document_status}</td><td>${r.approval_status}</td><td><button class="btn btn-sm" type="button" data-release="${r.id}">Release</button></td></tr>`).join(''):'<tr><td colspan="5"><div class="module-empty"><strong>No approved documents awaiting release</strong></div></td></tr>';document.querySelectorAll('[data-release]').forEach(b=>b.onclick=()=>{releaseId=Number(b.dataset.release);$('releaseLocation').value='';$('releaseComments').value='';$('releaseDialog').showModal();});}
+    Auth.requireLogin().then(user=>{if(user.role!=='Records Personnel'){location.replace(Api.root+'pages/dashboard.html');return;}$('staffPage').hidden=false;Layout.render(user,'records',$('staffPage'));document.body.classList.remove('is-loading');$('cancelReleaseBtn').onclick=()=>$('releaseDialog').close();$('releaseForm').onsubmit=async e=>{e.preventDefault();try{await Api.post('modules/records.php',{action:'release',id:releaseId,archive_location:$('releaseLocation').value,comments:$('releaseComments').value});$('releaseDialog').close();loadRelease();}catch(err){const x=err.data&&err.data.errors||{};$('releaseLocationError').textContent=x.archiveLocation||x.releaseStatus||'';    if(!Object.keys(x).length)await Auth.showMessage('Unable to release document',err.message);}};loadRelease();}).catch(()=>document.body.classList.remove('is-loading'));
+  </script>
+</body>
+</html>

@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate">
+  <title>Documentary Submissions · Malasakit PATRMS</title>
+  <link rel="stylesheet" href="../../../assets/css/style.css">
+</head>
+<body class="is-loading" data-protected>
+  <main class="content module-content" id="staffPage" hidden>
+    <section class="module-head">
+      <div><p class="module-kicker">Documentary requirements</p><h1>Submissions</h1><p>Review submitted reports and record documentary submission details.</p></div>
+      <button class="btn btn-primary" type="button" id="addSubmissionBtn">Add submission</button>
+    </section>
+
+    <section class="module-stats" aria-label="Submission status overview">
+      <article><span class="module-stat-icon"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg></span><div><small>All submissions</small><strong id="submissionAllCount">—</strong></div></article>
+      <article><span class="module-stat-icon blue"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><div><small>Pending due dates</small><strong id="submissionPendingCount">—</strong></div></article>
+      <article><span class="module-stat-icon amber"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg></span><div><small>Submitted</small><strong id="submissionSubmittedCount">—</strong></div></article>
+    </section>
+
+    <section class="module-panel">
+      <div class="module-toolbar">
+        <label class="module-search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="m16 16 5 5"/></svg>
+          <input type="search" id="submissionSearch" placeholder="Search report, category or reference" aria-label="Search submissions">
+        </label>
+        <select id="submissionStatusFilter" aria-label="Filter submission status">
+          <option value="all">All statuses</option>
+          <option value="Upcoming">Upcoming</option>
+          <option value="Due">Due</option>
+          <option value="Submitted">Submitted</option>
+          <option value="Late">Late</option>
+          <option value="Cancelled">Cancelled</option>
+        </select>
+      </div>
+      <div class="module-table-wrap">
+        <table class="module-table">
+          <thead><tr><th>Report</th><th>Period</th><th>Due date</th><th>Status</th><th>Reference</th><th><span class="sr-only">Actions</span></th></tr></thead>
+          <tbody id="submissionRows"><tr><td colspan="6"><div class="module-empty"><strong>Loading submissions…</strong></div></td></tr></tbody>
+        </table>
+      </div>
+      <div class="pager"><span id="submissionPageInfo"></span><div class="btns"><button class="btn btn-sm" id="submissionPrev" type="button">Previous</button><button class="btn btn-sm" id="submissionNext" type="button">Next</button></div></div>
+    </section>
+  </main>
+
+  <dialog id="submissionDialog" aria-labelledby="submissionDialogTitle">
+    <form id="submissionForm" novalidate>
+      <div class="dialog-head"><h2 id="submissionDialogTitle">Add documentary submission</h2></div>
+      <div class="dialog-body">
+        <div id="submissionFormError" class="alert alert-error wide" hidden></div>
+        <div class="field wide" data-field="reportName"><label for="reportName">Report name <span class="req">*</span></label><input type="text" id="reportName" maxlength="255"><small class="field-error" id="reportNameError"></small></div>
+        <div class="field" data-field="reportCategory"><label for="reportCategory">Category <span class="req">*</span></label><select id="reportCategory"><option value="">— select category —</option><option>Program Accomplishment</option><option>Patient Assistance</option><option>Health Facility Compliance</option><option>M&amp;E Summary</option><option>Documentary Submission</option><option>Other</option></select><small class="field-error" id="reportCategoryError"></small></div>
+        <div class="field" data-field="reportingPeriod"><label for="reportingPeriod">Reporting period</label><select id="reportingPeriod"><option>Monthly</option><option>Quarterly</option><option>Annual</option><option>As Needed</option></select><small class="field-error" id="reportingPeriodError"></small></div>
+        <div class="field" data-field="submissionDueDate"><label for="submissionDueDate">Due date <span class="req">*</span></label><input type="date" id="submissionDueDate"><small class="field-error" id="submissionDueDateError"></small></div>
+        <div class="field" data-field="submissionStatus"><label for="submissionStatus">Status</label><select id="submissionStatus"><option>Upcoming</option><option>Due</option><option>Submitted</option><option>Late</option><option>Cancelled</option></select><small class="field-error" id="submissionStatusError"></small></div>
+        <div class="field" data-field="submittedDate"><label for="submittedDate">Submitted date</label><input type="date" id="submittedDate"><small class="field-error" id="submittedDateError"></small></div>
+        <div class="field wide" data-field="submissionReference"><label for="submissionReference">Submission reference</label><input type="text" id="submissionReference" maxlength="100"><small class="field-error" id="submissionReferenceError"></small></div>
+        <div class="field wide" data-field="remarks"><label for="remarks">Remarks</label><textarea id="remarks" rows="3" maxlength="1000"></textarea><small class="field-error" id="remarksError"></small></div>
+      </div>
+      <div class="dialog-foot"><button class="btn" type="button" id="cancelSubmissionBtn">Cancel</button><button class="btn btn-primary" type="submit" id="saveSubmissionBtn">Save submission</button></div>
+    </form>
+  </dialog>
+
+  <main class="content" id="deniedPage" hidden><div class="alert alert-error">This module is available only to Administrative Staff.</div></main>
+
+  <script src="../../../assets/js/api.js"></script>
+  <script src="../../../assets/js/auth.js"></script>
+  <script src="../../../assets/js/layout.js?v=20261220-role"></script>
+  <script>
+    const state={page:1,editing:null,cache:[]};
+    const $=(id)=>document.getElementById(id);
+    const escapeText=(value)=>{const span=document.createElement('span');span.textContent=value==null?'':String(value);return span.innerHTML;};
+    function setErrors(errors){document.querySelectorAll('#submissionDialog [data-field]').forEach(field=>{const message=errors[field.dataset.field]||'';field.classList.toggle('has-error',!!message);const error=field.querySelector('.field-error');if(error)error.textContent=message;});}
+    async function loadSubmissions(){
+      const params=new URLSearchParams({q:$('submissionSearch').value.trim(),status:$('submissionStatusFilter').value,page:state.page});
+      try{
+        const d=await Api.get('modules/submissions.php?'+params);state.cache=d.submissions;
+        $('submissionAllCount').textContent=d.summary.all;
+        $('submissionPendingCount').textContent=d.summary.upcoming+d.summary.due+d.summary.late;
+        $('submissionSubmittedCount').textContent=d.summary.submitted;
+        const pages=Math.max(1,Math.ceil(d.total/d.per_page));$('submissionPageInfo').textContent=`Page ${d.page} of ${pages}`;$('submissionPrev').disabled=d.page<=1;$('submissionNext').disabled=d.page>=pages;
+        $('submissionRows').innerHTML=d.submissions.length?d.submissions.map(s=>`<tr><td><strong>${escapeText(s.report_name)}</strong><span class="sub">${escapeText(s.report_category)}</span></td><td>${escapeText(s.reporting_period)}</td><td>${escapeText(s.due_date)}</td><td><span class="badge ${s.submission_status==='Submitted'?'badge-on':''}">${escapeText(s.submission_status)}</span></td><td>${escapeText(s.reference_no||'—')}</td><td class="actions"><button class="btn btn-sm" type="button" data-edit="${s.id}">Edit</button></td></tr>`).join(''):'<tr><td colspan="6"><div class="module-empty"><strong>No submissions found</strong><p>Adjust the search or add a documentary submission.</p></div></td></tr>';
+        document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>openSubmission(Number(b.dataset.edit)));
+      }catch(e){$('submissionRows').innerHTML=`<tr><td colspan="6"><div class="module-empty"><strong>Unable to load submissions</strong><p>${escapeText(e.message)}</p></div></td></tr>`;}
+    }
+    function openSubmission(id=null){
+      state.editing=id;$('submissionForm').reset();setErrors({});$('submissionDialogTitle').textContent=id?'Edit documentary submission':'Add documentary submission';$('reportingPeriod').value='Monthly';$('submissionStatus').value='Upcoming';
+      if(id){const s=state.cache.find(x=>x.id===id);if(!s)return;$('reportName').value=s.report_name;$('reportCategory').value=s.report_category;$('reportingPeriod').value=s.reporting_period;$('submissionDueDate').value=s.due_date;$('submissionStatus').value=s.submission_status;$('submittedDate').value=s.submitted_date||'';$('submissionReference').value=s.reference_no||'';$('remarks').value=s.remarks||'';}
+      $('submissionDialog').showModal();
+    }
+    Auth.requireLogin().then(user=>{
+      if(user.role!=='Administrative Staff'){$('deniedPage').hidden=false;document.body.classList.remove('is-loading');return;}
+      $('staffPage').hidden=false;Layout.render(user,'submissions',$('staffPage'));document.body.classList.remove('is-loading');
+      $('addSubmissionBtn').onclick=()=>openSubmission();$('cancelSubmissionBtn').onclick=()=>$('submissionDialog').close();
+      $('submissionSearch').oninput=()=>{state.page=1;loadSubmissions();};$('submissionStatusFilter').onchange=()=>{state.page=1;loadSubmissions();};$('submissionPrev').onclick=()=>{state.page--;loadSubmissions();};$('submissionNext').onclick=()=>{state.page++;loadSubmissions();};
+      $('submissionStatus').onchange=()=>{if($('submissionStatus').value==='Submitted'&&!$('submittedDate').value)$('submittedDate').value=new Date().toISOString().slice(0,10);};
+      $('submissionForm').onsubmit=async e=>{
+        e.preventDefault();setErrors({});$('saveSubmissionBtn').disabled=true;
+        try{await Api.post('modules/submissions.php',{action:'save',id:state.editing||0,report_name:$('reportName').value,report_category:$('reportCategory').value,reporting_period:$('reportingPeriod').value,due_date:$('submissionDueDate').value,submission_status:$('submissionStatus').value,submitted_date:$('submittedDate').value,reference_no:$('submissionReference').value,remarks:$('remarks').value});$('submissionDialog').close();state.editing=null;await loadSubmissions();}
+        catch(e){const errors=e.data&&e.data.errors||{};setErrors(errors);if(!Object.keys(errors).length){$('submissionFormError').textContent=e.message;$('submissionFormError').hidden=false;}}
+        finally{$('saveSubmissionBtn').disabled=false;}
+      };
+      loadSubmissions();
+    }).catch(()=>document.body.classList.remove('is-loading'));
+  </script>
+</body>
+</html>

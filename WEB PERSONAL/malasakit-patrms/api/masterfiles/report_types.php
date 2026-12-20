@@ -1,0 +1,1 @@
+<?php $_GET['entity']='report-types'; require __DIR__.'/generic_masterfile.php';

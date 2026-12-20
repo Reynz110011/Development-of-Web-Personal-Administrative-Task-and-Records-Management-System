@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Administrative Records · Malasakit PATRMS</title>
+  <link rel="stylesheet" href="../../../assets/css/style.css">
+</head>
+<body class="is-loading" data-protected>
+  <main class="content module-content" id="staffPage" hidden>
+    <section class="module-head">
+      <div>
+        <p class="module-kicker">Administrative records</p>
+        <h1>Administrative Records</h1>
+        <p>Register, search, route, track, and archive authorized unit documents.</p>
+      </div>
+      <button class="btn btn-primary" type="button" id="addRecordBtn">Add record</button>
+    </section>
+
+    <section class="module-stats" aria-label="Record overview">
+      <article><span class="module-stat-icon"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6V3Z"/><path d="M15 3v5h5M9 12h7M9 16h7"/></svg></span><div><small>All records</small><strong id="allRecordCount">—</strong></div></article>
+      <article><span class="module-stat-icon blue"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><div><small>Active</small><strong id="activeRecordCount">—</strong></div></article>
+      <article><span class="module-stat-icon amber"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6V3Z"/><path d="M15 3v5h5"/></svg></span><div><small>Archived</small><strong id="archivedRecordCount">—</strong></div></article>
+    </section>
+
+    <section class="module-panel">
+      <div class="module-toolbar">
+        <label class="module-search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="m16 16 5 5"/></svg>
+          <input type="search" id="recordSearch" placeholder="Search title, reference, type or office" aria-label="Search records">
+        </label>
+        <select id="recordArchive" aria-label="Archive filter">
+          <option value="all">All records</option>
+          <option value="active">Active</option>
+          <option value="archived">Archived</option>
+        </select>
+      </div>
+      <div class="module-table-wrap">
+        <table class="module-table">
+          <thead><tr><th>Document</th><th>Reference</th><th>Type</th><th>Date received</th><th>Status</th><th>Approval</th><th><span class="sr-only">Actions</span></th></tr></thead>
+          <tbody id="recordRows"><tr><td colspan="7"><div class="module-empty"><strong>Loading records…</strong></div></td></tr></tbody>
+        </table>
+      </div>
+      <div class="pager"><span id="recordPageInfo"></span><div class="btns"><button class="btn btn-sm" id="recordPrev" type="button">Previous</button><button class="btn btn-sm" id="recordNext" type="button">Next</button></div></div>
+    </section>
+  </main>
+
+  <dialog id="recordDialog" aria-labelledby="recordDialogTitle">
+    <form id="recordForm" novalidate>
+      <div class="dialog-head"><h2 id="recordDialogTitle">Add administrative record</h2></div>
+      <div class="dialog-body">
+        <div id="recordFormError" class="alert alert-error wide" hidden></div>
+        <div class="field wide" data-field="documentTitle"><label for="documentTitle">Document title <span class="req">*</span></label><input type="text" id="documentTitle" maxlength="255"><small class="field-error"></small></div>
+        <div class="field" data-field="documentType"><label for="documentType">Document type <span class="req">*</span></label><input type="text" id="documentType" maxlength="100" list="documentTypes"><datalist id="documentTypes"><option>Advisory</option><option>Memorandum</option><option>Letter of Invitation</option><option>CART Reply</option><option>888</option><option>Notice of Invitation</option><option>Memorandum of Agreement</option><option>Request for Medical Assistance</option><option>Letter Reply</option><option>Monitoring and Evaluation</option><option>Narrative Report</option><option>Minutes of Meeting</option><option>Regional Personnel Order</option><option>Endorsement Letter</option></datalist><small class="field-error"></small></div>
+        <div class="field" data-field="recordReference"><label for="recordReference">Reference number <span class="req">*</span></label><input type="text" id="recordReference" maxlength="100"><small class="field-error"></small></div>
+        <div class="field" data-field="recordDate"><label for="recordDate">Date received <span class="req">*</span></label><input type="date" id="recordDate"><small class="field-error"></small></div>
+        <div class="field" data-field="originatingOffice"><label for="originatingOffice">Originating office</label><input type="text" id="originatingOffice" maxlength="150"><small class="field-error"></small></div>
+        <div class="field" data-field="assignedPersonnel"><label for="assignedPersonnel">Assigned personnel</label><input type="text" id="assignedPersonnel" maxlength="150"><small class="field-error"></small></div>
+        <div class="field wide" data-field="recordSubject"><label for="recordSubject">Subject</label><input type="text" id="recordSubject" maxlength="255"><small class="field-error"></small></div>
+        <div class="field" data-field="recordStatus"><label for="recordStatus">Document status</label><select id="recordStatus"><option>Received</option><option>Drafting</option><option>For Review</option><option>For Approval</option><option>Approved</option><option>Released</option><option>Archived</option></select><small class="field-error"></small></div>
+        <div class="field" data-field="approvalStatus"><label for="approvalStatus">Approval status</label><select id="approvalStatus"><option>Pending</option><option>Reviewed</option><option>Approved</option><option>Rejected</option><option>Not Required</option></select><small class="field-error"></small></div>
+        <div class="field wide" data-field="recordActions"><label for="recordActions">Actions taken</label><textarea id="recordActions" rows="3" maxlength="1000"></textarea><small class="field-error"></small></div>
+        <div class="field" data-field="archiveLocation"><label for="archiveLocation">Archive location</label><input type="text" id="archiveLocation" maxlength="255"><small class="field-error"></small></div>
+        <label class="check wide"><input type="checkbox" id="isArchived"> Mark this record as archived</label>
+      </div>
+      <div class="dialog-foot"><button class="btn" type="button" id="cancelRecordBtn">Cancel</button><button class="btn btn-primary" type="submit" id="saveRecordBtn">Save record</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="routeDialog" aria-labelledby="routeDialogTitle">
+    <form id="routeForm" novalidate>
+      <div class="dialog-head"><h2 id="routeDialogTitle">Route administrative record</h2></div>
+      <div class="dialog-body">
+        <div class="field wide" data-field="routedTo"><label for="routedTo">Route to <span class="req">*</span></label><input type="text" id="routedTo" maxlength="150"><small class="field-error"></small></div>
+        <div class="field wide" data-field="routeAction"><label for="routeAction">Action taken</label><input type="text" id="routeAction" maxlength="255"><small class="field-error"></small></div>
+        <div class="field wide" data-field="routeRemarks"><label for="routeRemarks">Remarks</label><textarea id="routeRemarks" rows="4" maxlength="1000"></textarea><small class="field-error"></small></div>
+      </div>
+      <div class="dialog-foot"><button class="btn" type="button" id="cancelRouteBtn">Cancel</button><button class="btn btn-primary" type="submit">Add routing</button></div>
+    </form>
+  </dialog>
+
+  <main class="content" id="deniedPage" hidden><div class="alert alert-error">This module is available only to Administrative Staff.</div></main>
+
+  <script src="../../../assets/js/api.js"></script>
+  <script src="../../../assets/js/auth.js"></script>
+  <script src="../../../assets/js/layout.js?v=20261220-role"></script>
+  <script>
+    const recordState = { page: 1, editing: null, routing: null, cache: [] };
+    const $ = (id) => document.getElementById(id);
+    const escapeText = (value) => { const span = document.createElement('span'); span.textContent = value || ''; return span.innerHTML; };
+
+    function setErrors(errors) {
+      document.querySelectorAll('#recordDialog [data-field], #routeDialog [data-field]').forEach((field) => {
+        const name = field.dataset.field;
+        const message = errors[name] || '';
+        field.classList.toggle('has-error', !!message);
+        field.querySelector('.field-error').textContent = message;
+      });
+    }
+
+    async function loadRecords() {
+      const params = new URLSearchParams({
+        q: $('recordSearch').value.trim(),
+        status: 'all',
+        archive: $('recordArchive').value,
+        page: recordState.page,
+      });
+      try {
+        const data = await Api.get('modules/records.php?' + params);
+        recordState.cache = data.records;
+        $('allRecordCount').textContent = data.summary.all;
+        $('activeRecordCount').textContent = data.summary.active;
+        $('archivedRecordCount').textContent = data.summary.archived;
+        const pages = Math.max(1, Math.ceil(data.total / data.per_page));
+        $('recordPageInfo').textContent = `Page ${data.page} of ${pages}`;
+        $('recordPrev').disabled = data.page <= 1;
+        $('recordNext').disabled = data.page >= pages;
+        const tbody = $('recordRows');
+        if (!data.records.length) {
+          tbody.innerHTML = '<tr><td colspan="7"><div class="module-empty"><strong>No records found</strong><p>Add or adjust your search to find an administrative record.</p></div></td></tr>';
+          return;
+        }
+        tbody.innerHTML = data.records.map((r) => `<tr class="${r.is_archived ? 'is-inactive' : ''}">
+          <td><strong>${escapeText(r.document_title)}</strong><span class="sub">${escapeText(r.subject || 'No subject')}</span></td>
+          <td>${escapeText(r.reference_no)}</td><td>${escapeText(r.document_type)}</td><td>${escapeText(r.date_received)}</td>
+          <td><span class="badge ${r.is_archived ? '' : 'badge-on'}">${escapeText(r.document_status)}</span></td>
+          <td>${escapeText(r.approval_status)}</td>
+          <td class="actions"><button class="btn btn-sm" type="button" data-edit="${r.id}">Edit</button> <button class="btn btn-sm" type="button" data-route="${r.id}">Route</button></td>
+        </tr>`).join('');
+        tbody.querySelectorAll('[data-edit]').forEach((b) => b.addEventListener('click', () => openRecordDialog(Number(b.dataset.edit))));
+        tbody.querySelectorAll('[data-route]').forEach((b) => b.addEventListener('click', () => openRouteDialog(Number(b.dataset.route))));
+      } catch (err) {
+        $('recordRows').innerHTML = `<tr><td colspan="7"><div class="module-empty"><strong>Unable to load records</strong><p>${escapeText(err.message)}</p></div></td></tr>`;
+      }
+    }
+
+    function openRecordDialog(id = null) {
+      recordState.editing = id;
+      $('recordForm').reset();
+      setErrors({});
+      $('recordDialogTitle').textContent = id ? 'Edit administrative record' : 'Add administrative record';
+      $('recordDate').value = new Date().toISOString().slice(0, 10);
+      $('recordDate').max = $('recordDate').value;
+      $('recordStatus').value = 'Received';
+      $('approvalStatus').value = 'Pending';
+      if (id) {
+        const r = recordState.cache.find((item) => item.id === id);
+        if (!r) return;
+        $('documentTitle').value = r.document_title;
+        $('documentType').value = r.document_type;
+        $('recordReference').value = r.reference_no;
+        $('recordDate').value = r.date_received;
+        $('originatingOffice').value = r.originating_office || '';
+        $('assignedPersonnel').value = r.assigned_personnel || '';
+        $('recordSubject').value = r.subject || '';
+        $('recordActions').value = r.actions_taken || '';
+        $('recordStatus').value = r.document_status;
+        $('approvalStatus').value = r.approval_status;
+        $('archiveLocation').value = r.archive_location || '';
+        $('isArchived').checked = r.is_archived;
+      }
+      $('recordDialog').showModal();
+    }
+
+    function openRouteDialog(id) {
+      recordState.routing = id;
+      $('routeForm').reset();
+      setErrors({});
+      $('routeDialog').showModal();
+    }
+
+    Auth.requireLogin().then((user) => {
+      if (user.role !== 'Administrative Staff') {
+        document.getElementById('deniedPage').hidden = false;
+        document.body.classList.remove('is-loading');
+        return;
+      }
+      $('staffPage').hidden = false;
+      Layout.render(user, 'records', $('staffPage'));
+      document.body.classList.remove('is-loading');
+      $('addRecordBtn').addEventListener('click', () => openRecordDialog());
+      $('cancelRecordBtn').addEventListener('click', () => $('recordDialog').close());
+      $('cancelRouteBtn').addEventListener('click', () => $('routeDialog').close());
+      $('recordSearch').addEventListener('input', () => { recordState.page = 1; loadRecords(); });
+      $('recordArchive').addEventListener('change', () => { recordState.page = 1; loadRecords(); });
+      $('recordPrev').addEventListener('click', () => { recordState.page--; loadRecords(); });
+      $('recordNext').addEventListener('click', () => { recordState.page++; loadRecords(); });
+
+      $('recordForm').addEventListener('submit', async (event) => {
+        event.preventDefault();
+        setErrors({});
+        $('saveRecordBtn').disabled = true;
+        try {
+          await Api.post('modules/records.php', {
+            action: 'save',
+            id: recordState.editing || 0,
+            document_title: $('documentTitle').value,
+            document_type: $('documentType').value,
+            reference_no: $('recordReference').value,
+            date_received: $('recordDate').value,
+            originating_office: $('originatingOffice').value,
+            assigned_personnel: $('assignedPersonnel').value,
+            subject: $('recordSubject').value,
+            actions_taken: $('recordActions').value,
+            document_status: $('recordStatus').value,
+            approval_status: $('approvalStatus').value,
+            archive_location: $('archiveLocation').value,
+            is_archived: $('isArchived').checked,
+          });
+          $('recordDialog').close();
+          await loadRecords();
+        } catch (err) {
+          const errors = (err.data && err.data.errors) || {};
+          setErrors(errors);
+          if (!Object.keys(errors).length) {
+            $('recordFormError').textContent = err.message;
+            $('recordFormError').hidden = false;
+          }
+        } finally {
+          $('saveRecordBtn').disabled = false;
+        }
+      });
+
+      $('routeForm').addEventListener('submit', async (event) => {
+        event.preventDefault();
+        setErrors({});
+        try {
+          await Api.post('modules/records.php', {
+            action: 'route',
+            id: recordState.routing,
+            routed_to: $('routedTo').value,
+            action_taken: $('routeAction').value,
+            remarks: $('routeRemarks').value,
+          });
+          $('routeDialog').close();
+          await loadRecords();
+        } catch (err) {
+          const errors = (err.data && err.data.errors) || {};
+          setErrors(errors);
+          if (!Object.keys(errors).length) await Auth.showMessage('Unable to save record', err.message);
+        }
+      });
+
+      loadRecords();
+    }).catch(() => document.body.classList.remove('is-loading'));
+  </script>
+</body>
+</html>
